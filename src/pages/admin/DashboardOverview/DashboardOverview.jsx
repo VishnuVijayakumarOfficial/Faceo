@@ -1,45 +1,60 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
-
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
   ResponsiveContainer,
   BarChart,
-  Bar
+  Bar,
 } from 'recharts';
 
 const StatCard = ({ title, value, icon, trend, trendValue }) => (
-  <div className={`card border-0 shadow-sm rounded-4 h-100 bg-white`}>
-    <div className="card-body p-4">
+  <div className="app-surface app-card-hover h-100">
+    <div className="p-4">
       <div className="d-flex justify-content-between align-items-center mb-3">
-        <div className={`p-3 rounded-circle bg-opacity-10 bg-success text-success`}>
+        <div
+          className="p-3 rounded-circle d-flex align-items-center justify-content-center"
+          style={{
+            width: '50px',
+            height: '50px',
+            backgroundColor: 'var(--brand-soft)',
+            color: 'var(--brand-primary)',
+          }}
+        >
           {icon}
         </div>
-        <div className={`badge ${trend === 'up' ? 'bg-success' : 'bg-danger'} bg-opacity-25 text-${trend === 'up' ? 'success' : 'danger'} rounded-pill px-2 py-1`}>
-          {trend === 'up' ? <i className="bi bi-arrowupright" style={{fontSize: '14px'}} ></i> : <i className="bi bi-arrowdownright" style={{fontSize: '14px'}} ></i>}
-          {trendValue}%
+        <div
+          className={`badge rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1 ${
+            trend === 'up' ? 'app-badge-success' : 'app-badge-danger'
+          }`}
+        >
+          <i
+            className={`bi ${trend === 'up' ? 'bi-arrow-up-right' : 'bi-arrow-down-right'}`}
+            style={{ fontSize: '12px' }}
+          ></i>
+          <span>{trendValue}%</span>
         </div>
       </div>
-      <h6 className="text-secondary mb-1">{title}</h6>
-      <h3 className="fw-bold mb-0">{value}</h3>
+      <h6 className="text-theme-secondary mb-1 small fw-semibold" style={{ fontFamily: '"Inter", sans-serif' }}>
+        {title}
+      </h6>
+      <h3 className="fw-bold mb-0 text-theme-primary">{value}</h3>
     </div>
   </div>
 );
 
-
 const DashboardOverview = () => {
   const { user } = useAuth();
-    const [stats, setStats] = useState({
+  const [stats, setStats] = useState({
     total: 0,
     present: 0,
     absent: 0,
-    avg: '0%'
+    avg: '0%',
   });
   const [loading, setLoading] = useState(true);
   const [weeklyData, setWeeklyData] = useState([]);
@@ -52,7 +67,7 @@ const DashboardOverview = () => {
         let totalQuery = supabase
           .from('employees')
           .select('*', { count: 'exact', head: true });
-        if (user && user.id !== 'demo-user-id') {
+        if (user) {
           totalQuery = totalQuery.eq('admin_id', user.id);
         }
         const { count: total } = await totalQuery;
@@ -63,12 +78,12 @@ const DashboardOverview = () => {
           .select('*, employees!inner(admin_id)', { count: 'exact', head: true })
           .eq('date', today)
           .eq('status', 'Present');
-        if (user && user.id !== 'demo-user-id') {
+        if (user) {
           presentQuery = presentQuery.eq('employees.admin_id', user.id);
         }
         const { count: present } = await presentQuery;
 
-        const absent = (total || 0) - (present || 0);
+        const absent = Math.max(0, (total || 0) - (present || 0));
         const avg = total > 0 ? ((present / total) * 100).toFixed(1) + '%' : '0%';
 
         setStats({ total: total || 0, present: present || 0, absent, avg });
@@ -80,7 +95,7 @@ const DashboardOverview = () => {
           .select(`*, employees!inner(name, department, admin_id)`)
           .gte('date', lastWeek.toISOString().split('T')[0])
           .order('login_time', { ascending: false });
-        if (user && user.id !== 'demo-user-id') {
+        if (user) {
           attendanceQuery = attendanceQuery.eq('employees.admin_id', user.id);
         }
         const { data: attendanceData } = await attendanceQuery;
@@ -97,7 +112,7 @@ const DashboardOverview = () => {
         const recent = [];
 
         if (attendanceData) {
-          attendanceData.forEach(att => {
+          attendanceData.forEach((att) => {
             const dayName = days[new Date(att.date).getDay()];
             if (weekMap[dayName]) {
               weekMap[dayName].present += 1;
@@ -116,14 +131,14 @@ const DashboardOverview = () => {
                   ? new Date(att.login_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                   : '-',
                 status: att.status || 'Present',
-                method: 'Face ID'
+                method: 'Face ID',
               });
             }
           });
         }
 
         setWeeklyData(Object.values(weekMap));
-        setDeptData(Object.keys(deptMap).map(k => ({ dept: k, count: deptMap[k] })));
+        setDeptData(Object.keys(deptMap).map((k) => ({ dept: k, count: deptMap[k] })));
         setRecentLogins(recent);
       } catch (err) {
         console.error(err);
@@ -136,72 +151,74 @@ const DashboardOverview = () => {
   }, [user]);
 
   return (
-    <div className="container-fluid py-4">
+    <div className="container-fluid py-2">
       <div className="row g-4 mb-4">
         <div className="col-12 col-sm-6 col-xl-3">
-          <StatCard 
-            title="Total Employees" 
-            value={loading ? '...' : stats.total} 
-            icon={<i className="bi bi-people" style={{fontSize: '24px'}} ></i>} 
-            trend="up" 
-            trendValue="12" 
-            
+          <StatCard
+            title="Total Employees"
+            value={loading ? '...' : stats.total}
+            icon={<i className="bi bi-people" style={{ fontSize: '22px' }}></i>}
+            trend="up"
+            trendValue="12"
           />
         </div>
         <div className="col-12 col-sm-6 col-xl-3">
-          <StatCard 
-            title="Present Today" 
-            value={loading ? '...' : stats.present} 
-            icon={<i className="bi bi-person-check" style={{fontSize: '24px'}} ></i>} 
-            trend="up" 
-            trendValue="5" 
-            
+          <StatCard
+            title="Present Today"
+            value={loading ? '...' : stats.present}
+            icon={<i className="bi bi-person-check" style={{ fontSize: '22px' }}></i>}
+            trend="up"
+            trendValue="5"
           />
         </div>
         <div className="col-12 col-sm-6 col-xl-3">
-          <StatCard 
-            title="Absent Today" 
-            value={loading ? '...' : stats.absent} 
-            icon={<i className="bi bi-userx" style={{fontSize: '24px'}} ></i>} 
-            trend="down" 
-            trendValue="2" 
-            
+          <StatCard
+            title="Absent Today"
+            value={loading ? '...' : stats.absent}
+            icon={<i className="bi bi-person-x" style={{ fontSize: '22px' }}></i>}
+            trend="down"
+            trendValue="2"
           />
         </div>
         <div className="col-12 col-sm-6 col-xl-3">
-          <StatCard 
-            title="Avg. Attendance" 
-            value={loading ? '...' : stats.avg} 
-            icon={<i className="bi bi-trendingup" style={{fontSize: '24px'}} ></i>} 
-            trend="up" 
-            trendValue="3.1" 
-            
+          <StatCard
+            title="Avg. Attendance"
+            value={loading ? '...' : stats.avg}
+            icon={<i className="bi bi-graph-up-arrow" style={{ fontSize: '22px' }}></i>}
+            trend="up"
+            trendValue="3.1"
           />
         </div>
       </div>
 
       <div className="row g-4 mb-4">
         <div className="col-lg-8">
-          <div className={`card border-0 shadow-sm rounded-4 h-100 bg-white`}>
-            <div className="card-body p-4">
-              <h5 className="card-title fw-bold mb-4">Weekly Attendance Trend</h5>
+          <div className="app-surface h-100">
+            <div className="p-4">
+              <h5 className="fw-bold mb-4 text-theme-primary">Weekly Attendance Trend</h5>
               <div style={{ height: '300px' }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={weeklyData}>
                     <defs>
                       <linearGradient id="colorPresent" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.1}/>
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                        <stop offset="5%" stopColor="#3EA76F" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="#3EA76F" stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                    <XAxis dataKey="name" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#ffffff', border: 'none', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                      itemStyle={{ color: '#10b981' }}
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                    <XAxis dataKey="name" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: '12px',
+                        color: 'var(--text-primary)',
+                        boxShadow: 'var(--shadow-card)',
+                      }}
+                      itemStyle={{ color: 'var(--brand-accent)' }}
                     />
-                    <Area type="monotone" dataKey="present" stroke="#10b981" strokeWidth={4} fillOpacity={1} fill="url(#colorPresent)" />
+                    <Area type="monotone" dataKey="present" stroke="#3EA76F" strokeWidth={3} fillOpacity={1} fill="url(#colorPresent)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -210,65 +227,86 @@ const DashboardOverview = () => {
         </div>
 
         <div className="col-lg-4">
-          <div className={`card border-0 shadow-sm rounded-4 h-100 bg-white`}>
-            <div className="card-body p-4">
-              <h5 className="card-title fw-bold mb-4">Attendance by Department (Today)</h5>
+          <div className="app-surface h-100">
+            <div className="p-4">
+              <h5 className="fw-bold mb-4 text-theme-primary">Attendance by Department</h5>
               <div style={{ height: '300px' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  {deptData.length > 0 ? (
+                {deptData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={deptData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-                      <XAxis dataKey="dept" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
-                      <YAxis stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
-                      <Tooltip 
-                        contentStyle={{ backgroundColor: '#ffffff', border: 'none', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
-                        itemStyle={{ color: '#10b981' }}
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                      <XAxis dataKey="dept" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
+                      <YAxis stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--bg-surface)',
+                          border: '1px solid var(--border-subtle)',
+                          borderRadius: '12px',
+                          color: 'var(--text-primary)',
+                        }}
+                        itemStyle={{ color: 'var(--brand-accent)' }}
                       />
-                      <Bar dataKey="count" fill="#10b981" radius={[8, 8, 0, 0]} barSize={40} />
+                      <Bar dataKey="count" fill="#3EA76F" radius={[8, 8, 0, 0]} barSize={36} />
                     </BarChart>
-                  ) : (
-                    <div className="d-flex align-items-center justify-content-center h-100 text-secondary">No department data available today</div>
-                  )}
-                </ResponsiveContainer>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="d-flex flex-column align-items-center justify-content-center h-100 text-theme-muted small">
+                    <i className="bi bi-bar-chart fs-2 mb-2 opacity-50"></i>
+                    <span>No department check-ins today</span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <div className={`card border-0 shadow-sm rounded-4 bg-white`}>
-        <div className="card-body p-4">
-          <h5 className="card-title fw-bold mb-4">Recent Logins</h5>
-          <div className="table-responsive">
-            <table className={`table table-hover align-middle mb-0 `}>
-              <thead className="table-light">
-                <tr>
-                  <th className="border-0 rounded-start">Employee</th>
-                  <th className="border-0">Time</th>
-                  <th className="border-0">Status</th>
-                  <th className="border-0 rounded-end">Method</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentLogins.length > 0 ? recentLogins.map((row, i) => (
+      <div className="app-surface overflow-hidden">
+        <div className="p-4 pb-2">
+          <h5 className="fw-bold mb-0 text-theme-primary">Recent Biometric Logins</h5>
+        </div>
+        <div className="table-responsive">
+          <table className="table app-table align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Time</th>
+                <th>Status</th>
+                <th>Method</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentLogins.length > 0 ? (
+                recentLogins.map((row, i) => (
                   <tr key={i}>
+                    <td className="fw-semibold">{row.name}</td>
+                    <td className="text-theme-secondary">{row.time}</td>
                     <td>
-                      <span className="fw-medium">{row.name}</span>
-                    </td>
-                    <td className="text-secondary">{row.time}</td>
-                    <td>
-                      <span className={`badge ${row.status === 'Present' || row.status === 'On Time' ? 'bg-success bg-opacity-10 text-success' : 'bg-warning bg-opacity-10 text-warning'} rounded-pill`}>
+                      <span
+                        className={`badge rounded-pill px-3 py-1 ${
+                          row.status === 'Present' || row.status === 'On Time'
+                            ? 'app-badge-success'
+                            : 'app-badge-warning'
+                        }`}
+                      >
                         {row.status}
                       </span>
                     </td>
-                    <td className="text-secondary">{row.method}</td>
+                    <td className="text-theme-secondary">
+                      <i className="bi bi-person-bounding-box me-2 text-brand"></i>
+                      {row.method}
+                    </td>
                   </tr>
-                )) : (
-                  <tr><td colSpan="4" className="text-center py-4 text-secondary">No recent logins</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="4" className="text-center py-4 text-theme-muted">
+                    No recent logins recorded
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -276,7 +314,3 @@ const DashboardOverview = () => {
 };
 
 export default DashboardOverview;
-
-
-
-

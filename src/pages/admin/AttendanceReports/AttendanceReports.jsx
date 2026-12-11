@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
-
 import { useAuth } from '../../../hooks/useAuth';
 
 const AttendanceReports = () => {
@@ -16,29 +15,28 @@ const AttendanceReports = () => {
     const fetchData = async () => {
       setLoading(true);
 
-      // 1. Fetch all employees
       let empQuery = supabase
         .from('employees')
         .select('id, name, employee_id, department, designation, face_image, face_descriptor');
-      if (user && user.id !== 'demo-user-id') {
+      if (user) {
         empQuery = empQuery.eq('admin_id', user.id);
       }
       const { data: empData } = await empQuery.order('name', { ascending: true });
 
-      // 2. Fetch attendance for selected date
       let attQuery = supabase
         .from('attendance')
         .select('employee_id, login_time, status, employees!inner(admin_id)')
         .eq('date', dateFilter);
-      if (user && user.id !== 'demo-user-id') {
+      if (user) {
         attQuery = attQuery.eq('employees.admin_id', user.id);
       }
       const { data: attData } = await attQuery;
 
-      // Build a map: employee_id -> attendance record
       const map = {};
       if (attData) {
-        attData.forEach(att => { map[att.employee_id] = att; });
+        attData.forEach((att) => {
+          map[att.employee_id] = att;
+        });
       }
 
       setAllEmployees(empData || []);
@@ -49,16 +47,14 @@ const AttendanceReports = () => {
     fetchData();
   }, [dateFilter, user]);
 
-  // Merge employees with attendance status
-  const mergedRecords = allEmployees.map(emp => ({
+  const mergedRecords = allEmployees.map((emp) => ({
     ...emp,
     attendance: attendanceMap[emp.id] || null,
     status: attendanceMap[emp.id] ? attendanceMap[emp.id].status : 'Absent',
     login_time: attendanceMap[emp.id]?.login_time || null,
   }));
 
-  // Apply filters
-  const filtered = mergedRecords.filter(rec => {
+  const filtered = mergedRecords.filter((rec) => {
     const matchesSearch =
       rec.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       rec.employee_id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -68,19 +64,21 @@ const AttendanceReports = () => {
     return matchesSearch && matchesStatus;
   });
 
-  const presentCount = mergedRecords.filter(r => r.status === 'Present').length;
-  const absentCount = mergedRecords.filter(r => r.status === 'Absent').length;
+  const presentCount = mergedRecords.filter((r) => r.status === 'Present').length;
+  const absentCount = mergedRecords.filter((r) => r.status === 'Absent').length;
+  const attendanceRate =
+    allEmployees.length > 0 ? Math.round((presentCount / allEmployees.length) * 100) : 0;
 
   const exportCSV = () => {
     const headers = ['Name', 'Employee ID', 'Department', 'Status', 'Login Time'];
-    const rows = filtered.map(r => [
+    const rows = filtered.map((r) => [
       r.name,
       r.employee_id,
       r.department,
       r.status,
-      r.login_time ? new Date(r.login_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'
+      r.login_time ? new Date(r.login_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-',
     ]);
-    const csvContent = [headers, ...rows].map(row => row.join(',')).join('\n');
+    const csvContent = [headers, ...rows].map((row) => row.join(',')).join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -91,183 +89,228 @@ const AttendanceReports = () => {
   };
 
   return (
-    <div className="">
-
+    <div className="container-fluid py-2">
       {/* Header */}
-      <div className="">
+      <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
         <div>
-          <h2 className="">Attendance Reports</h2>
-          <p className="">Monitor and export daily attendance logs</p>
+          <h3 className="fw-bold mb-1 text-theme-primary">Attendance Reports</h3>
+          <p className="text-theme-secondary small mb-0">Monitor and export daily biometric attendance logs</p>
         </div>
         <button
           onClick={exportCSV}
-          className=""
+          disabled={filtered.length === 0}
+          className="btn app-btn-primary d-inline-flex align-items-center gap-2 px-4 py-2"
         >
-          <i className="bi bi-filespreadsheet" style={{fontSize: '20px'}} ></i>
-          Export CSV
+          <i className="bi bi-file-earmark-spreadsheet"></i>
+          <span>Export CSV</span>
         </button>
       </div>
 
       {/* Summary Stats */}
-      <div className="">
-        <div className="">
-          <div className="">
-            <i className="bi bi-person-check" style={{fontSize: '28px'}} ></i>
-          </div>
-          <div>
-            <p className="">Present</p>
-            <p className="">{loading ? '...' : presentCount}</p>
-          </div>
-        </div>
-        <div className="">
-          <div className="">
-            <i className="bi bi-userx" style={{fontSize: '28px'}} ></i>
-          </div>
-          <div>
-            <p className="">Absent</p>
-            <p className="">{loading ? '...' : absentCount}</p>
+      <div className="row g-4 mb-4">
+        <div className="col-md-4">
+          <div className="app-surface p-4 d-flex align-items-center gap-3">
+            <div
+              className="rounded-circle d-flex align-items-center justify-content-center"
+              style={{ width: '52px', height: '52px', backgroundColor: 'var(--brand-accent-soft)', color: 'var(--brand-accent)' }}
+            >
+              <i className="bi bi-person-check fs-4"></i>
+            </div>
+            <div>
+              <p className="small text-theme-muted mb-0 fw-semibold">Present</p>
+              <h3 className="fw-bold mb-0 text-theme-primary">{loading ? '...' : presentCount}</h3>
+            </div>
           </div>
         </div>
-        <div className="">
-          <div className="">
-            <i className="bi bi-scanface" style={{fontSize: '28px'}} ></i>
+        <div className="col-md-4">
+          <div className="app-surface p-4 d-flex align-items-center gap-3">
+            <div
+              className="rounded-circle d-flex align-items-center justify-content-center"
+              style={{ width: '52px', height: '52px', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+            >
+              <i className="bi bi-person-x fs-4"></i>
+            </div>
+            <div>
+              <p className="small text-theme-muted mb-0 fw-semibold">Absent</p>
+              <h3 className="fw-bold mb-0 text-theme-primary">{loading ? '...' : absentCount}</h3>
+            </div>
           </div>
-          <div>
-            <p className="">Attendance Rate</p>
-            <p className="">
-              {loading || allEmployees.length === 0 ? '...' : `${Math.round((presentCount / allEmployees.length) * 100)}%`}
-            </p>
+        </div>
+        <div className="col-md-4">
+          <div className="app-surface p-4 d-flex align-items-center gap-3">
+            <div
+              className="rounded-circle d-flex align-items-center justify-content-center"
+              style={{ width: '52px', height: '52px', backgroundColor: 'var(--brand-soft)', color: 'var(--brand-primary)' }}
+            >
+              <i className="bi bi-person-bounding-box fs-4"></i>
+            </div>
+            <div>
+              <p className="small text-theme-muted mb-0 fw-semibold">Attendance Rate</p>
+              <h3 className="fw-bold mb-0 text-theme-primary">
+                {loading || allEmployees.length === 0 ? '...' : `${attendanceRate}%`}
+              </h3>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="">
-        <div className="">
-          <i className="bi bi-calendar" style={{fontSize: '18px'}} ></i>
-          <input
-            type="date"
-            className=""
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-          />
-        </div>
-        <div className="">
-          <i className="bi bi-search" style={{fontSize: '18px'}} ></i>
-          <input
-            type="text"
-            placeholder="Search by name, ID or department..."
-            className=""
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <div className="">
-          {['All', 'Present', 'Absent'].map(s => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className=" ${statusFilter === s ? '' : ''}"
-            >
-              {s}
-            </button>
-          ))}
+      <div className="app-surface p-3 mb-4">
+        <div className="row g-3 align-items-center">
+          <div className="col-md-3">
+            <div className="position-relative">
+              <i className="bi bi-calendar position-absolute top-50 translate-middle-y ms-3 text-theme-muted" style={{ zIndex: 5 }}></i>
+              <input
+                type="date"
+                className="form-control app-input ps-5 py-2"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="col-md-5">
+            <div className="position-relative">
+              <i className="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-theme-muted" style={{ zIndex: 5 }}></i>
+              <input
+                type="text"
+                placeholder="Search by name, ID or department..."
+                className="form-control app-input ps-5 py-2"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="col-md-4">
+            <div className="segmented-tabs">
+              {['All', 'Present', 'Absent'].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatusFilter(s)}
+                  className={`segmented-tab-btn py-2 ${statusFilter === s ? 'active' : ''}`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
       {/* Table */}
-      <div className="">
-        <div className="">
-          <table className="">
-            <thead className="">
+      <div className="app-surface overflow-hidden">
+        <div className="table-responsive">
+          <table className="table app-table align-middle mb-0">
+            <thead>
               <tr>
-                <th className="">Employee</th>
-                <th className="">ID</th>
-                <th className="">Department</th>
-                <th className="">Login Time</th>
-                <th className="">Face AI</th>
-                <th className="">Status</th>
+                <th>Employee</th>
+                <th>ID</th>
+                <th>Department</th>
+                <th>Login Time</th>
+                <th>Face AI</th>
+                <th>Status</th>
               </tr>
             </thead>
-            <tbody className="">
+            <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="6" className="">
-                    <div className="spinner-border spinner-border-sm" role="status"><span className="visually-hidden">Loading...</span></div>
+                  <td colSpan="6" className="text-center py-5">
+                    <div className="spinner-border" style={{ color: 'var(--brand-primary)' }} role="status">
+                      <span className="visually-hidden">Loading...</span>
+                    </div>
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="">
-                    No records found.
+                  <td colSpan="6" className="text-center py-5 text-theme-muted">
+                    No records found for this filter.
                   </td>
                 </tr>
-              ) : filtered.map((rec) => (
-                <tr key={rec.id} className="">
-                  {/* Employee */}
-                  <td className="">
-                    <div className="">
-                      {rec.face_image ? (
-                        <img src={rec.face_image} alt={rec.name} className="" />
-                      ) : (
-                        <div className="">
-                          {rec.name.charAt(0)}
+              ) : (
+                filtered.map((rec) => (
+                  <tr key={rec.id}>
+                    <td>
+                      <div className="d-flex align-items-center gap-3">
+                        {rec.face_image ? (
+                          <img
+                            src={rec.face_image}
+                            alt={rec.name}
+                            className="rounded-circle object-fit-cover"
+                            style={{ width: '40px', height: '40px', border: '2px solid var(--border-subtle)' }}
+                          />
+                        ) : (
+                          <div
+                            className="rounded-circle d-flex align-items-center justify-content-center fw-bold"
+                            style={{
+                              width: '40px',
+                              height: '40px',
+                              backgroundColor: 'var(--brand-soft)',
+                              color: 'var(--brand-primary)',
+                            }}
+                          >
+                            {rec.name.charAt(0)}
+                          </div>
+                        )}
+                        <div>
+                          <div className="fw-semibold text-theme-primary">{rec.name}</div>
+                          <div className="small text-theme-muted">{rec.designation || 'Team Member'}</div>
                         </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="badge rounded-pill px-3 py-1" style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}>
+                        #{rec.employee_id}
+                      </span>
+                    </td>
+                    <td className="text-theme-secondary">{rec.department || '—'}</td>
+                    <td>
+                      {rec.login_time ? (
+                        <div className="small text-theme-primary d-inline-flex align-items-center gap-2">
+                          <i className="bi bi-clock text-brand"></i>
+                          <span>{new Date(rec.login_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                      ) : (
+                        <span className="text-theme-muted">—</span>
                       )}
-                      <div>
-                        <p className="">{rec.name}</p>
-                        <p className="">{rec.designation}</p>
-                      </div>
-                    </div>
-                  </td>
-                  {/* ID */}
-                  <td className="">
-                    <span className="">#{rec.employee_id}</span>
-                  </td>
-                  {/* Department */}
-                  <td className="">
-                    <span className="">{rec.department}</span>
-                  </td>
-                  {/* Login Time */}
-                  <td className="">
-                    {rec.login_time ? (
-                      <div className="">
-                        <i className="bi bi-clock" style={{fontSize: '14px'}} ></i>
-                        {new Date(rec.login_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                    ) : (
-                      <span className="">—</span>
-                    )}
-                  </td>
-                  {/* Face AI */}
-                  <td className="">
-                    <div className={rec.face_descriptor ? '' : ''}>
-                      <i className="bi bi-scanface" style={{fontSize: '11px'}} ></i>
-                      {rec.face_descriptor ? 'Registered' : 'Not Set'}
-                    </div>
-                  </td>
-                  {/* Status */}
-                  <td className="">
-                    <span className={rec.status === 'Present' ? '' : ''}>
-                      {rec.status === 'Present' ? <i className="bi bi-person-check" style={{fontSize: '11px'}} ></i> : <i className="bi bi-userx" style={{fontSize: '11px'}} ></i>}
-                      {rec.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td>
+                      <span
+                        className={`badge rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 ${
+                          rec.face_descriptor ? 'app-badge-success' : 'app-badge-warning'
+                        }`}
+                      >
+                        <i className="bi bi-person-bounding-box" style={{ fontSize: '11px' }}></i>
+                        <span>{rec.face_descriptor ? 'Registered' : 'Not Set'}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 ${
+                          rec.status === 'Present' ? 'app-badge-success' : 'app-badge-danger'
+                        }`}
+                      >
+                        <i className={`bi ${rec.status === 'Present' ? 'bi-person-check' : 'bi-person-x'}`} style={{ fontSize: '12px' }}></i>
+                        <span>{rec.status}</span>
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
 
-        {/* Footer summary */}
         {!loading && (
-          <div className="">
-            <p className="">
+          <div
+            className="px-4 py-3 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small text-theme-muted"
+            style={{ backgroundColor: 'var(--bg-surface-soft)', borderTop: '1px solid var(--border-subtle)' }}
+          >
+            <span>
               Showing {filtered.length} of {allEmployees.length} employees
-            </p>
-            <p className="">
+            </span>
+            <span>
               Date: {new Date(dateFilter).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-            </p>
+            </span>
           </div>
         )}
       </div>
@@ -276,8 +319,3 @@ const AttendanceReports = () => {
 };
 
 export default AttendanceReports;
-
-
-
-
-

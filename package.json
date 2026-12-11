@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "mcp": "node mcp-server/google-workspace-mcp.mjs",
+    "mcp:http": "node mcp-server/google-workspace-mcp.mjs --http"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

@@ -1,47 +1,55 @@
 import { useAuth } from '../hooks/useAuth';
-
+import ThemeToggle from './ThemeToggle';
 
 const TopBar = ({ title }) => {
   const { user } = useAuth();
-  
-  return (
-    <div className={`navbar navbar-expand-lg px-4 py-3 border-bottom shadow-sm navbar-light bg-white`}>
-      <h4 className="mb-0 fw-bold me-auto">{title || 'Dashboard'}</h4>
+  const displayName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Admin';
 
-      <div className="d-flex align-items-center">
-        <div className="input-group d-none d-md-flex me-3" style={{ width: '250px' }}>
-          <span className={`input-group-text border-end-0 bg-transparent `}>
-            <i className="bi bi-search text-secondary" style={{fontSize: '18px'}} ></i>
-          </span>
-          <input
-            type="text"
-            placeholder="Search anything..."
-            className={`form-control border-start-0 ps-0 bg-transparent`}
-          />
+  return (
+    <header
+      className="px-4 py-3 d-flex align-items-center justify-content-between"
+      style={{
+        backgroundColor: 'var(--bg-surface)',
+        borderBottom: '1px solid var(--border-subtle)',
+      }}
+    >
+      <div>
+        <h4 className="mb-0 fw-bold text-theme-primary">{title || 'Dashboard'}</h4>
+        <small className="text-theme-muted d-none d-sm-inline">
+          Real-time biometric workforce portal
+        </small>
+      </div>
+
+      <div className="d-flex align-items-center gap-3">
+        <div className="d-none d-md-flex align-items-center gap-2 px-3 py-1 rounded-pill" style={{ backgroundColor: 'var(--brand-accent-soft)' }}>
+          <span className="live-dot"></span>
+          <span className="small fw-semibold text-accent" style={{ fontSize: '12px' }}>AI Online</span>
         </div>
 
+        <ThemeToggle />
 
-
-        <button className="btn btn-link text-secondary p-2 me-3 position-relative">
-          <i className="bi bi-bell" style={{fontSize: '20px'}} ></i>
-          <span className="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle">
-            <span className="visually-hidden">New alerts</span>
-          </span>
-        </button>
-
-        <div className="d-flex align-items-center ms-2 ps-3 border-start">
+        <div className="d-flex align-items-center ps-3" style={{ borderLeft: '1px solid var(--border-subtle)' }}>
           <div className="d-none d-md-block text-end me-3">
-            <p className="mb-0 fw-bold lh-1">{user?.email?.split('@')[0] || 'Admin'}</p>
-            <small className="text-secondary">Super Admin</small>
+            <p className="mb-0 fw-semibold lh-1 text-theme-primary" style={{ fontSize: '14px' }}>{displayName}</p>
+            <small className="text-theme-muted" style={{ fontSize: '11px' }}>Administrator</small>
           </div>
-          <div className="bg-success text-white rounded-circle d-flex align-items-center justify-content-center" style={{ width: '40px', height: '40px' }}>
-            <i className="bi bi-person" style={{fontSize: '20px'}} ></i>
+          <div
+            className="rounded-circle d-flex align-items-center justify-content-center shadow-sm"
+            style={{
+              width: '38px',
+              height: '38px',
+              background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
+              color: '#FAF6EE',
+              fontWeight: 700,
+              fontSize: '14px',
+            }}
+          >
+            {displayName.charAt(0).toUpperCase()}
           </div>
         </div>
       </div>
-    </div>
+    </header>
   );
 };
 
 export default TopBar;
-

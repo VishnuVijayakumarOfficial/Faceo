@@ -1,8 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
-
 import toast from 'react-hot-toast';
-
 import { useAuth } from '../../../hooks/useAuth';
 
 const EmployeeManagement = () => {
@@ -10,9 +8,10 @@ const EmployeeManagement = () => {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [deptFilter, setDeptFilter] = useState('All');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
-  
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -21,22 +20,18 @@ const EmployeeManagement = () => {
     designation: '',
     password: '',
     attendance_start_time: '09:00',
-    attendance_end_time: '10:00'
+    attendance_end_time: '10:00',
   });
 
   const fetchEmployees = async () => {
     setLoading(true);
-    
-    let query = supabase
-      .from('employees')
-      .select('*');
 
-    if (user && user.id !== 'demo-user-id') {
+    let query = supabase.from('employees').select('*');
+    if (user) {
       query = query.eq('admin_id', user.id);
     }
 
-    const { data: empData, error: empError } = await query
-      .order('created_at', { ascending: false });
+    const { data: empData, error: empError } = await query.order('created_at', { ascending: false });
 
     const today = new Date().toISOString().split('T')[0];
     let attQuery = supabase
@@ -44,7 +39,7 @@ const EmployeeManagement = () => {
       .select('employee_id, status, employees!inner(admin_id)')
       .eq('date', today);
 
-    if (user && user.id !== 'demo-user-id') {
+    if (user) {
       attQuery = attQuery.eq('employees.admin_id', user.id);
     }
     const { data: attData } = await attQuery;
@@ -52,16 +47,18 @@ const EmployeeManagement = () => {
     if (!empError && empData) {
       const attendanceMap = {};
       if (attData) {
-          attData.forEach(att => attendanceMap[att.employee_id] = att.status);
+        attData.forEach((att) => {
+          attendanceMap[att.employee_id] = att.status;
+        });
       }
-      
-      const merged = empData.map(emp => ({
-          ...emp,
-          todayStatus: attendanceMap[emp.id] || 'Absent'
+
+      const merged = empData.map((emp) => ({
+        ...emp,
+        todayStatus: attendanceMap[emp.id] || 'Absent',
       }));
       setEmployees(merged);
     }
-    
+
     setLoading(false);
   };
 
@@ -73,23 +70,30 @@ const EmployeeManagement = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const resetForm = () => {
+    setFormData({
+      name: '',
+      email: '',
+      employee_id: '',
+      department: '',
+      designation: '',
+      password: '',
+      attendance_start_time: '09:00',
+      attendance_end_time: '10:00',
+    });
+  };
+
   const handleAddEmployee = async (e) => {
     e.preventDefault();
     setLoading(true);
-    
+
     if (editingId) {
-      const { error } = await supabase
-        .from('employees')
-        .update(formData)
-        .eq('id', editingId);
+      const { error } = await supabase.from('employees').update(formData).eq('id', editingId);
 
       if (!error) {
         setIsModalOpen(false);
         fetchEmployees();
-        setFormData({
-          name: '', email: '', employee_id: '', department: '', designation: '', password: '',
-          attendance_start_time: '09:00', attendance_end_time: '10:00'
-        });
+        resetForm();
         setEditingId(null);
         toast.success('Employee record updated successfully!');
       } else {
@@ -99,20 +103,15 @@ const EmployeeManagement = () => {
       const payload = {
         ...formData,
         id: crypto.randomUUID(),
-        admin_id: user && user.id !== 'demo-user-id' ? user.id : null
+        admin_id: user ? user.id : null,
       };
 
-      const { error } = await supabase
-        .from('employees')
-        .insert([payload]);
+      const { error } = await supabase.from('employees').insert([payload]);
 
       if (!error) {
         setIsModalOpen(false);
         fetchEmployees();
-        setFormData({
-          name: '', email: '', employee_id: '', department: '', designation: '', password: '',
-          attendance_start_time: '09:00', attendance_end_time: '10:00'
-        });
+        resetForm();
         toast.success('Employee record created successfully!');
       } else {
         toast.error(`Error creating employee: ${error.message}`);
@@ -130,7 +129,7 @@ const EmployeeManagement = () => {
       designation: emp.designation || '',
       password: emp.password || '',
       attendance_start_time: emp.attendance_start_time || '09:00',
-      attendance_end_time: emp.attendance_end_time || '10:00'
+      attendance_end_time: emp.attendance_end_time || '10:00',
     });
     setEditingId(emp.id);
     setIsModalOpen(true);
@@ -140,8 +139,6 @@ const EmployeeManagement = () => {
     if (!window.confirm('Are you sure you want to delete this employee?')) return;
     setLoading(true);
 
-    // Explicitly delete associated attendance records first
-    // to avoid orphaned data since we bypassed Supabase Auth constraints
     await supabase.from('attendance').delete().eq('employee_id', id);
 
     const { error } = await supabase.from('employees').delete().eq('id', id);
@@ -154,206 +151,342 @@ const EmployeeManagement = () => {
     setLoading(false);
   };
 
-  const filteredEmployees = employees.filter(emp => 
-    emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    emp.employee_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    emp.department?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredEmployees = employees.filter((emp) => {
+    const matchesSearch =
+      emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      emp.employee_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      emp.department?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesDept = deptFilter === 'All' || emp.department === deptFilter;
+    return matchesSearch && matchesDept;
+  });
 
   return (
-    <div className="">
-      <div className="">
+    <div className="container-fluid py-2">
+      {/* Header */}
+      <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
         <div>
-          <h2 className="">Employee Directory</h2>
-          <p className="">Manage and monitor your team member profiles</p>
+          <h3 className="fw-bold mb-1 text-theme-primary">Employee Directory</h3>
+          <p className="text-theme-secondary small mb-0">Manage and monitor your team member profiles and shift windows</p>
         </div>
-        <div className="">
-          <button 
+        <div className="d-flex align-items-center gap-2">
+          <button
             onClick={fetchEmployees}
-            className=""
+            className="btn app-btn-outline d-inline-flex align-items-center gap-2 px-3 py-2"
             title="Refresh to see latest face registrations"
           >
-            <i className="bi bi-refreshcw" style={{fontSize: '18px'}} ></i>
-            Refresh
+            <i className="bi bi-arrow-clockwise"></i>
+            <span>Refresh</span>
           </button>
-          <button 
-            onClick={() => setIsModalOpen(true)}
-            className=""
+          <button
+            onClick={() => {
+              resetForm();
+              setEditingId(null);
+              setIsModalOpen(true);
+            }}
+            className="btn app-btn-primary d-inline-flex align-items-center gap-2 px-4 py-2"
           >
-            <i className="bi bi-userplus" style={{fontSize: '20px'}} ></i>
-            Add New Employee
+            <i className="bi bi-person-plus-fill"></i>
+            <span>Add New Employee</span>
           </button>
         </div>
       </div>
 
-      <div className="">
-        <div className="">
-          <i className="bi bi-search" style={{fontSize: '20px'}} ></i>
-          <input
-            type="text"
-            placeholder="Search by name, ID or department..."
-            className=""
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+      {/* Search & Filter */}
+      <div className="app-surface p-3 mb-4">
+        <div className="row g-3 align-items-center">
+          <div className="col-md-8">
+            <div className="position-relative">
+              <i
+                className="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-theme-muted"
+                style={{ fontSize: '16px', zIndex: 5 }}
+              ></i>
+              <input
+                type="text"
+                placeholder="Search by name, ID or department..."
+                className="form-control app-input ps-5 py-2"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="col-md-4">
+            <div className="d-flex align-items-center gap-2">
+              <i className="bi bi-funnel text-theme-muted"></i>
+              <select
+                className="form-select app-select py-2"
+                value={deptFilter}
+                onChange={(e) => setDeptFilter(e.target.value)}
+              >
+                <option value="All">All Departments</option>
+                <option value="IT">IT &amp; Engineering</option>
+                <option value="HR">Human Resources</option>
+                <option value="Sales">Sales &amp; Marketing</option>
+                <option value="Ops">Operations</option>
+              </select>
+            </div>
+          </div>
         </div>
-        <button className="">
-          <i className="bi bi-funnel" style={{fontSize: '20px'}} ></i>
-          <span>Filter List</span>
-        </button>
       </div>
 
-      <div className="">
-        <div className="">
-          <table className="">
-            <thead className="">
+      {/* Directory Table */}
+      <div className="app-surface overflow-hidden">
+        <div className="table-responsive">
+          <table className="table app-table align-middle mb-0">
+            <thead>
               <tr>
-                <th className="">Employee</th>
-                <th className="">ID</th>
-                <th className="">Department</th>
-                <th className="">Time Slot</th>
-                <th className="">Today's Status</th>
-                <th className="">Face AI</th>
-                <th className="">Actions</th>
+                <th>Employee</th>
+                <th>ID</th>
+                <th>Department</th>
+                <th>Time Slot</th>
+                <th>Today&apos;s Status</th>
+                <th>Face AI</th>
+                <th className="text-end">Actions</th>
               </tr>
             </thead>
-            <tbody className="">
+            <tbody>
               {loading && employees.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="">
-                    <div className="spinner-border spinner-border-sm" role="status"><span className="visually-hidden">Loading...</span></div>
+                  <td colSpan="7" className="text-center py-5">
+                    <div className="spinner-border" style={{ color: 'var(--brand-primary)' }} role="status">
+                      <span className="visually-hidden">Loading...</span>
+                    </div>
                   </td>
                 </tr>
-              ) : filteredEmployees.map((emp) => (
-                <tr key={emp.id} className="">
-                  <td className="">
-                    <div className="">
-                      {emp.face_image ? (
-                        <img src={emp.face_image} alt={emp.name} className="" />
-                      ) : (
-                        <div className="">
-                          {emp.name.trim().split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+              ) : filteredEmployees.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-5 text-theme-muted">
+                    <i className="bi bi-people fs-2 d-block mb-2 opacity-50"></i>
+                    No employees found matching your search.
+                  </td>
+                </tr>
+              ) : (
+                filteredEmployees.map((emp) => (
+                  <tr key={emp.id}>
+                    <td>
+                      <div className="d-flex align-items-center gap-3">
+                        {emp.face_image ? (
+                          <img
+                            src={emp.face_image}
+                            alt={emp.name}
+                            className="rounded-circle object-fit-cover"
+                            style={{ width: '42px', height: '42px', border: '2px solid var(--border-subtle)' }}
+                          />
+                        ) : (
+                          <div
+                            className="rounded-circle d-flex align-items-center justify-content-center fw-bold"
+                            style={{
+                              width: '42px',
+                              height: '42px',
+                              backgroundColor: 'var(--brand-soft)',
+                              color: 'var(--brand-primary)',
+                              fontSize: '14px',
+                            }}
+                          >
+                            {emp.name
+                              .trim()
+                              .split(' ')
+                              .map((n) => n[0])
+                              .join('')
+                              .toUpperCase()
+                              .slice(0, 2)}
+                          </div>
+                        )}
+                        <div>
+                          <div className="fw-semibold text-theme-primary">{emp.name}</div>
+                          <div className="small text-theme-muted">{emp.email}</div>
                         </div>
-                      )}
-                      <div>
-                        <p className="">{emp.name}</p>
-                        <p className="">{emp.email}</p>
                       </div>
-                    </div>
-                  </td>
-                  <td className="">
-                    <span className="">#{emp.employee_id}</span>
-                  </td>
-                  <td className="">
-                    <div>
-                      <p className="">{emp.department}</p>
-                      <p className="">{emp.designation}</p>
-                    </div>
-                  </td>
-                  <td className="">
-                    <div className="">
-                       <i className="bi bi-calendar" style={{fontSize: '14px'}} ></i>
-                       {emp.attendance_start_time} - {emp.attendance_end_time}
-                    </div>
-                  </td>
-                  <td className="">
-                    <div className={emp.todayStatus === 'Present' ? '' : ''}>
-                      {emp.todayStatus === 'Present' ? 'Present Today' : 'Not Logged In'}
-                    </div>
-                  </td>
-                  <td className="">
-                    <div className={emp.face_descriptor ? '' : ''}>
-                      <i className="bi bi-checkcircle2" style={{fontSize: '12px'}} ></i>
-                      {emp.face_descriptor ? 'Face Logged' : 'Not Registered'}
-                    </div>
-                  </td>
-                  <td className="">
-                    <div className="">
-                      <button onClick={() => handleEditEmployee(emp)} className=""><i className="bi bi-edit2" style={{fontSize: '18px'}} ></i></button>
-                      <button onClick={() => handleDeleteEmployee(emp.id)} className=""><i className="bi bi-trash" style={{fontSize: '18px'}} ></i></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td>
+                      <span className="badge rounded-pill px-3 py-1" style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}>
+                        #{emp.employee_id}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="fw-medium text-theme-primary">{emp.department || '—'}</div>
+                      <div className="small text-theme-muted">{emp.designation || 'Team Member'}</div>
+                    </td>
+                    <td>
+                      <div className="small text-theme-secondary d-inline-flex align-items-center gap-2">
+                        <i className="bi bi-clock text-brand"></i>
+                        <span>
+                          {emp.attendance_start_time} – {emp.attendance_end_time}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge rounded-pill px-3 py-1 ${
+                          emp.todayStatus === 'Present' ? 'app-badge-success' : 'app-badge-danger'
+                        }`}
+                      >
+                        {emp.todayStatus === 'Present' ? 'Present Today' : 'Not Logged In'}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 ${
+                          emp.face_descriptor ? 'app-badge-success' : 'app-badge-warning'
+                        }`}
+                      >
+                        <i className={`bi ${emp.face_descriptor ? 'bi-check-circle-fill' : 'bi-exclamation-circle'}`}></i>
+                        <span>{emp.face_descriptor ? 'Face Logged' : 'Not Registered'}</span>
+                      </span>
+                    </td>
+                    <td className="text-end">
+                      <div className="d-inline-flex gap-2">
+                        <button
+                          onClick={() => handleEditEmployee(emp)}
+                          className="btn app-btn-soft btn-sm px-2 py-1"
+                          title="Edit employee"
+                        >
+                          <i className="bi bi-pencil-square"></i>
+                        </button>
+                        <button
+                          onClick={() => handleDeleteEmployee(emp.id)}
+                          className="btn btn-sm px-2 py-1"
+                          style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)', border: 'none', borderRadius: '10px' }}
+                          title="Delete employee"
+                        >
+                          <i className="bi bi-trash"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
+      {/* Add / Edit Employee Modal */}
       {isModalOpen && (
-        <div className="">
-          <div className="">
-            <div className="">
-              <h3 className="">{editingId ? 'Edit Employee' : 'Register New Employee'}</h3>
-              <button 
-                onClick={() => { 
-                  setIsModalOpen(false); 
-                  setEditingId(null); 
-                  setFormData({ name: '', email: '', employee_id: '', department: '', designation: '', password: '', attendance_start_time: '09:00', attendance_end_time: '10:00' }); 
-                }} 
-                className=""
+        <div className="app-modal-backdrop">
+          <div className="app-surface w-100 p-4 p-md-5" style={{ maxWidth: '580px', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div className="d-flex justify-content-between align-items-center mb-4">
+              <div>
+                <h4 className="fw-bold mb-1 text-theme-primary">{editingId ? 'Edit Employee' : 'Register New Employee'}</h4>
+                <p className="small text-theme-muted mb-0">Configure profile details and biometric attendance window</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsModalOpen(false);
+                  setEditingId(null);
+                  resetForm();
+                }}
+                className="btn app-btn-outline btn-sm rounded-circle"
+                style={{ width: '36px', height: '36px' }}
               >
-                <i className="bi bi-x" style={{fontSize: '24px'}} ></i>
+                <i className="bi bi-x-lg"></i>
               </button>
             </div>
-            <form onSubmit={handleAddEmployee} className="">
-              <div className="">
-                <div className="">
-                  <label className="">Full Name</label>
-                  <input required className="" value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} placeholder="Full Name" />
+
+            <form onSubmit={handleAddEmployee}>
+              <div className="row g-3 mb-3">
+                <div className="col-sm-6">
+                  <label className="form-label small fw-bold text-theme-secondary">Full Name</label>
+                  <input
+                    required
+                    className="form-control app-input py-2"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="Full Name"
+                  />
                 </div>
-                <div className="">
-                  <label className="">Employee ID</label>
-                  <input required className="" value={formData.employee_id} onChange={(e) => setFormData({...formData, employee_id: e.target.value})} placeholder="EMP-001" />
+                <div className="col-sm-6">
+                  <label className="form-label small fw-bold text-theme-secondary">Employee ID</label>
+                  <input
+                    required
+                    className="form-control app-input py-2"
+                    value={formData.employee_id}
+                    onChange={(e) => setFormData({ ...formData, employee_id: e.target.value })}
+                    placeholder="EMP-001"
+                  />
                 </div>
-                <div className="">
-                  <label className="">Work Email</label>
-                  <input required type="email" className="" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} placeholder="email@company.com" />
+                <div className="col-12">
+                  <label className="form-label small fw-bold text-theme-secondary">Work Email</label>
+                  <input
+                    required
+                    type="email"
+                    className="form-control app-input py-2"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    placeholder="email@company.com"
+                  />
                 </div>
-                <div className="">
-                  <label className="">Department</label>
-                  <select 
-                    className="" 
-                    style={{appearance: 'none', backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' fill=\'none\' viewBox=\'0 0 24 24\' stroke=\'%2364748b\'%3E%3Cpath stroke-linecap=\'round\' stroke-linejoin=\'round\' stroke-width=\'2\' d=\'M19 9l-7 7-7-7\'/%3E%3C/svg%3E")', backgroundPosition: 'right 1rem center', backgroundRepeat: 'no-repeat'}} 
-                    value={formData.department} 
-                    onChange={(e) => setFormData({...formData, department: e.target.value})}
+                <div className="col-sm-6">
+                  <label className="form-label small fw-bold text-theme-secondary">Department</label>
+                  <select
+                    className="form-select app-select py-2"
+                    value={formData.department}
+                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                   >
                     <option value="">Select Department</option>
-                    <option value="IT">IT & Engineering</option>
+                    <option value="IT">IT &amp; Engineering</option>
                     <option value="HR">Human Resources</option>
-                    <option value="Sales">Sales & Marketing</option>
+                    <option value="Sales">Sales &amp; Marketing</option>
                     <option value="Ops">Operations</option>
                   </select>
                 </div>
-                <div className="">
-                  <label className="">Temporary Password</label>
-                  <input required type="password" title="This password must be used to create the auth user manually" className="" value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} placeholder="••••••••" />
+                <div className="col-sm-6">
+                  <label className="form-label small fw-bold text-theme-secondary">Designation</label>
+                  <input
+                    className="form-control app-input py-2"
+                    value={formData.designation}
+                    onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
+                    placeholder="Software Engineer"
+                  />
                 </div>
-                <div className="">
-                  <label className="">Attendance Start Time</label>
-                  <input type="time" className="" value={formData.attendance_start_time} onChange={(e) => setFormData({...formData, attendance_start_time: e.target.value})} />
+                <div className="col-12">
+                  <label className="form-label small fw-bold text-theme-secondary">Temporary Password</label>
+                  <input
+                    required
+                    type="password"
+                    className="form-control app-input py-2"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    placeholder="••••••••"
+                  />
                 </div>
-                <div className="">
-                  <label className="">Attendance End Time</label>
-                  <input type="time" className="" value={formData.attendance_end_time} onChange={(e) => setFormData({...formData, attendance_end_time: e.target.value})} />
+                <div className="col-sm-6">
+                  <label className="form-label small fw-bold text-theme-secondary">Attendance Start Time</label>
+                  <input
+                    type="time"
+                    className="form-control app-input py-2"
+                    value={formData.attendance_start_time}
+                    onChange={(e) => setFormData({ ...formData, attendance_start_time: e.target.value })}
+                  />
+                </div>
+                <div className="col-sm-6">
+                  <label className="form-label small fw-bold text-theme-secondary">Attendance End Time</label>
+                  <input
+                    type="time"
+                    className="form-control app-input py-2"
+                    value={formData.attendance_end_time}
+                    onChange={(e) => setFormData({ ...formData, attendance_end_time: e.target.value })}
+                  />
                 </div>
               </div>
-              <p className="">
+
+              <p className="small text-theme-muted mb-4">
                 * The employee can immediately log in to the portal using this email and password.
               </p>
-              <div className="">
-                <button 
-                  type="button" 
-                  onClick={() => { 
-                    setIsModalOpen(false); 
-                    setEditingId(null); 
-                    setFormData({ name: '', email: '', employee_id: '', department: '', designation: '', password: '', attendance_start_time: '09:00', attendance_end_time: '10:00' }); 
-                  }} 
-                  className=""
+
+              <div className="d-flex justify-content-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    setEditingId(null);
+                    resetForm();
+                  }}
+                  className="btn app-btn-outline px-4 py-2"
                 >
                   Cancel
                 </button>
-                <button type="submit" disabled={loading} className="">
+                <button type="submit" disabled={loading} className="btn app-btn-primary px-4 py-2">
                   {editingId ? 'Update Account' : 'Create Account'}
                 </button>
               </div>
@@ -366,8 +499,3 @@ const EmployeeManagement = () => {
 };
 
 export default EmployeeManagement;
-
-
-
-
-

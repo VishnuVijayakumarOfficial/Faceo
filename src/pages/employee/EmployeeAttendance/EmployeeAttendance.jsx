@@ -2,16 +2,16 @@ import { useRef, useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import { loadModels, getFaceDescriptor, compareFaces } from '../../../utils/faceApi';
-
 import { useAuth } from '../../../hooks/useAuth';
+import EmployeeLayout from '../../../components/EmployeeLayout';
 
 const EmployeeAttendance = () => {
   const { user, signOut } = useAuth();
   const videoRef = useRef(null);
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const mode = searchParams.get('mode') || 'auto';
-    const [modelsLoaded, setModelsLoaded] = useState(false);
+  const [modelsLoaded, setModelsLoaded] = useState(false);
   const [modelsError, setModelsError] = useState(false);
   const [employeeInfo, setEmployeeInfo] = useState(null);
   const [loadingData, setLoadingData] = useState(true);
@@ -30,7 +30,7 @@ const EmployeeAttendance = () => {
   const startVideo = () => {
     navigator.mediaDevices
       .getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } })
-      .then(stream => {
+      .then((stream) => {
         if (videoRef.current) videoRef.current.srcObject = stream;
       })
       .catch(() => {
@@ -40,7 +40,7 @@ const EmployeeAttendance = () => {
 
   const stopVideo = () => {
     if (videoRef.current?.srcObject) {
-      videoRef.current.srcObject.getTracks().forEach(t => t.stop());
+      videoRef.current.srcObject.getTracks().forEach((t) => t.stop());
     }
   };
 
@@ -54,7 +54,7 @@ const EmployeeAttendance = () => {
         .eq('id', user.id)
         .maybeSingle();
 
-      if (user.id !== 'demo-user-id' && !data) {
+      if (!data) {
         signOut();
         navigate('/?error=deactivated#login-section');
         return;
@@ -68,7 +68,7 @@ const EmployeeAttendance = () => {
         .select('id')
         .eq('employee_id', user.id)
         .eq('date', today)
-        .single();
+        .maybeSingle();
       if (attData) setAlreadyMarked(true);
 
       setLoadingData(false);
@@ -85,7 +85,13 @@ const EmployeeAttendance = () => {
 
   const getInitials = (name) => {
     if (!name) return '?';
-    return name.trim().split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+    return name
+      .trim()
+      .split(' ')
+      .map((n) => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
   };
 
   const isWithinTimeRange = () => {
@@ -94,11 +100,10 @@ const EmployeeAttendance = () => {
     const current = now.getHours() * 60 + now.getMinutes();
     const [sh, sm] = employeeInfo.attendance_start_time.split(':').map(Number);
     const [eh, em] = employeeInfo.attendance_end_time.split(':').map(Number);
-    
-    // Give a generous buffer: 4 hours before and 4 hours after shift
+
     const startMins = sh * 60 + sm - 240;
     const endMins = eh * 60 + em + 240;
-    
+
     return current >= startMins && current <= endMins;
   };
 
@@ -130,18 +135,20 @@ const EmployeeAttendance = () => {
         .from('employees')
         .update({
           face_descriptor: Array.from(descriptor),
-          face_image: faceImage
+          face_image: faceImage,
         })
         .eq('id', user.id)
         .select();
 
       if (updateError) throw new Error('Failed to save face data: ' + updateError.message);
-      if (!updateData || updateData.length === 0) throw new Error('Update had no effect. Check if face_image and face_descriptor columns exist in your Supabase employees table.');
+      if (!updateData || updateData.length === 0) {
+        throw new Error('Update had no effect. Check if face_image and face_descriptor columns exist in your Supabase employees table.');
+      }
 
-      setEmployeeInfo(prev => ({
+      setEmployeeInfo((prev) => ({
         ...prev,
         face_descriptor: Array.from(descriptor),
-        face_image: faceImage
+        face_image: faceImage,
       }));
       setRegisterSuccess(true);
     } catch (err) {
@@ -169,14 +176,14 @@ const EmployeeAttendance = () => {
       const isMatch = compareFaces(currentDescriptor, employeeInfo.face_descriptor);
       if (!isMatch) throw new Error('Face does not match your registered face. Please try again.');
 
-      const { error: insertError } = await supabase
-        .from('attendance')
-        .insert([{
+      const { error: insertError } = await supabase.from('attendance').insert([
+        {
           employee_id: user.id,
           date: new Date().toISOString().split('T')[0],
           login_time: new Date().toISOString(),
-          status: 'Present'
-        }]);
+          status: 'Present',
+        },
+      ]);
 
       if (insertError) {
         if (insertError.code === '23505') throw new Error('Attendance already marked for today!');
@@ -195,11 +202,11 @@ const EmployeeAttendance = () => {
 
   if (loadingData) {
     return (
-      <div className="">
-        <div style={{ textAlign: 'center' }}>
-          <i className="bi bi-arrow-clockwise" style={{fontSize: '48px'}} ></i>
-          <p className="">Loading your profile...</p>
+      <div className="app-shell min-vh-100 d-flex flex-column align-items-center justify-content-center gap-3">
+        <div className="spinner-border" style={{ color: 'var(--brand-primary)' }} role="status">
+          <span className="visually-hidden">Loading...</span>
         </div>
+        <p className="text-theme-secondary fw-semibold mb-0">Loading your profile...</p>
       </div>
     );
   }
@@ -208,163 +215,143 @@ const EmployeeAttendance = () => {
   const withinWindow = isWithinTimeRange();
   const initials = getInitials(employeeInfo?.name);
 
-  const hideRegistrationStep = mode === 'attendance';
-  const hideAttendanceStep = mode === 'register';
+  const activeMode =
+    mode === 'register' || mode === 'attendance'
+      ? mode
+      : faceRegistered
+      ? 'attendance'
+      : 'register';
+
+  const hideRegistrationStep = activeMode === 'attendance';
+  const hideAttendanceStep = activeMode === 'register';
 
   return (
-    <div className="">
-      <div className="">
-
-        {/* Top Navbar */}
-        <nav className="">
-          <div className="">
-            <div className="">
-              <i className="bi bi-scanface" style={{fontSize: '24px'}} ></i>
-            </div>
-            <div>
-              <h1 className="">FAR<span className="">AI</span></h1>
-              <p className="">Employee Portal</p>
-            </div>
-          </div>
-          
-          
-        </nav>
-
-        {/* Back Button */}
-        <button onClick={() => navigate('/employee/dashboard')} className="">
-          <i className="bi bi-arrow-left" style={{fontSize: '18px'}} ></i> Back to Dashboard
-        </button>
-
-        {/* Employee Profile Header */}
-        <div className="">
-          <div className="">
-            <div className="">
-              {employeeInfo?.face_image ? (
-                <div className="">
-                  <img src={employeeInfo.face_image} alt={employeeInfo.name} />
-                </div>
-              ) : (
-                <div className="">
-                  <span className="">{initials}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="">
-              <p className="">Employee Identity Center</p>
-              <h1 className="">{employeeInfo?.name}</h1>
-              <p className="">
-                {employeeInfo?.designation} &bull; {employeeInfo?.department} &bull; #{employeeInfo?.employee_id}
-              </p>
-
-              <div className="">
-                <span className=" ${faceRegistered ? '' : ''}">
-                  <i className="bi bi-scanface" style={{fontSize: '12px'}} ></i>
-                  {faceRegistered ? 'Face Registered' : 'Face Not Registered'}
-                </span>
-                {mode !== 'register' && (
-                  <span className=" ${alreadyMarked ? '' : withinWindow ? '' : ''}">
-                    <i className="bi bi-clock" style={{fontSize: '12px'}} ></i>
-                    {alreadyMarked ? 'Present Today' : withinWindow ? 'Window Open' : 'Window Closed'}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {mode !== 'register' && (
-              <div className=" ${withinWindow ? '' : ''}">
-                <p className="">Shift Window</p>
-                <p className="">{employeeInfo?.attendance_start_time}</p>
-                <p className="">to</p>
-                <p className="">{employeeInfo?.attendance_end_time}</p>
-              </div>
-            )}
-          </div>
+    <EmployeeLayout
+      title={activeMode === 'register' ? 'Face ID Enrollment' : 'Face Attendance'}
+      subtitle="Biometric verification & daily check-in"
+      employeeInfo={employeeInfo}
+      faceRegistered={faceRegistered}
+      todayMarked={alreadyMarked}
+    >
+      {/* Compact Status & Mode Switcher Strip */}
+      <div className="app-surface p-3 mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          <span
+            className={`badge rounded-pill px-3 py-2 d-inline-flex align-items-center gap-1 ${
+              faceRegistered ? 'app-badge-success' : 'app-badge-warning'
+            }`}
+          >
+            <i className="bi bi-person-bounding-box" style={{ fontSize: '12px' }}></i>
+            <span>{faceRegistered ? 'Face Registered' : 'Face Not Registered'}</span>
+          </span>
+          <span
+            className={`badge rounded-pill px-3 py-2 d-inline-flex align-items-center gap-1 ${
+              alreadyMarked ? 'app-badge-success' : withinWindow ? 'app-badge-brand' : 'app-badge-danger'
+            }`}
+          >
+            <i className="bi bi-clock" style={{ fontSize: '12px' }}></i>
+            <span>{alreadyMarked ? 'Present Today' : withinWindow ? 'Window Open' : 'Window Closed'}</span>
+          </span>
+          <span className="small text-theme-muted fw-medium ms-1">
+            Shift: {employeeInfo?.attendance_start_time?.slice(0, 5) || '09:00'} –{' '}
+            {employeeInfo?.attendance_end_time?.slice(0, 5) || '17:00'}
+          </span>
         </div>
 
-        {modelsError && (
-          <div className="">
-            <i className="bi bi-alertcircle" style={{fontSize: '20px'}} ></i>
-            <p className="">AI models failed to load. Please refresh the page.</p>
-          </div>
-        )}
+        <div className="segmented-tabs" style={{ minWidth: '280px' }}>
+          <button
+            type="button"
+            onClick={() => setSearchParams({ mode: 'attendance' }, { replace: true })}
+            className={`segmented-tab-btn py-2 px-3 ${activeMode === 'attendance' ? 'active' : ''}`}
+            style={{ fontSize: '13px' }}
+          >
+            <i className="bi bi-person-check me-1"></i>Mark Attendance
+          </button>
+          <button
+            type="button"
+            onClick={() => setSearchParams({ mode: 'register' }, { replace: true })}
+            className={`segmented-tab-btn py-2 px-3 ${activeMode === 'register' ? 'active' : ''}`}
+            style={{ fontSize: '13px' }}
+          >
+            <i className="bi bi-camera me-1"></i>{faceRegistered ? 'Update Face' : 'Register Face'}
+          </button>
+        </div>
+      </div>
 
-        {/* Step Flow Indicator */}
-        {!hideRegistrationStep && !hideAttendanceStep && (
-          <div className="">
-            <div className=" ${faceRegistered ? '' : ''}">
-              <i className="bi bi-scanface" style={{fontSize: '18px'}} ></i>
-              Step 1: Register Face
-              {faceRegistered && <i className="bi bi-check-circle" style={{fontSize: '16px'}} ></i>}
-            </div>
-            <div className=" ${faceRegistered ? '' : ''}" />
-            <div className={`${''} ${
-              attendSuccess || alreadyMarked
-                ? ''
-                : faceRegistered && withinWindow
-                  ? ''
-                  : ''
-            }`}>
-              {faceRegistered ? <i className="bi bi-unlock" style={{fontSize: '18px'}} ></i> : <i className="bi bi-lock" style={{fontSize: '18px'}} ></i>}
-              Step 2: Mark Attendance
-              {(attendSuccess || alreadyMarked) && <i className="bi bi-check-circle" style={{fontSize: '16px'}} ></i>}
-            </div>
-          </div>
-        )}
+      {modelsError && (
+        <div
+          className="p-3 mb-4 rounded-3 d-flex align-items-center gap-2 fw-medium"
+          style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+        >
+          <i className="bi bi-exclamation-circle fs-5"></i>
+          <span>AI models failed to load. Please refresh the page.</span>
+        </div>
+      )}
 
-        <div className="">
-          {/* LEFT: Camera Feed */}
-          <div>
-            <div className="">
-              <div className="">
-                <div className="">
-                  <div className="">
-                    <i className="bi bi-camera" style={{fontSize: '20px'}} ></i>
+      <div className="row g-4">
+          {/* LEFT: Live Camera Feed */}
+          <div className="col-lg-6">
+            <div className="app-surface p-4 h-100">
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <div className="d-flex align-items-center gap-3">
+                  <div
+                    className="rounded-circle d-flex align-items-center justify-content-center"
+                    style={{ width: '42px', height: '42px', backgroundColor: 'var(--brand-soft)', color: 'var(--brand-primary)' }}
+                  >
+                    <i className="bi bi-camera fs-5"></i>
                   </div>
                   <div>
-                    <p className="">Live Camera</p>
-                    <p className="">Keep your face in the circle</p>
+                    <p className="fw-bold mb-0 text-theme-primary">Live Camera</p>
+                    <p className="small text-theme-muted mb-0">Keep your face centered inside the frame</p>
                   </div>
                 </div>
-                <div className="">
-                  <div className=""></div>
-                  <span className="">LIVE</span>
-                </div>
+                <span className="badge rounded-pill app-badge-success d-inline-flex align-items-center gap-2 px-3 py-2">
+                  <span className="live-dot"></span>
+                  <span>LIVE</span>
+                </span>
               </div>
 
-              <div className="">
-                <video ref={videoRef} autoPlay muted playsInline className="" />
-                <div className="">
-                  <div className=""></div>
-                </div>
+              <div
+                className="scan-container rounded-4 position-relative"
+                style={{ height: '380px', backgroundColor: '#0B1410', border: '2px solid var(--border-strong)' }}
+              >
+                <div className="scan-line"></div>
+                <div className="reticle-corner reticle-tl"></div>
+                <div className="reticle-corner reticle-tr"></div>
+                <div className="reticle-corner reticle-bl"></div>
+                <div className="reticle-corner reticle-br"></div>
+
+                <video ref={videoRef} autoPlay muted playsInline className="w-100 h-100 object-fit-cover" />
 
                 {!modelsLoaded && (
-                  <div className="">
-                    <div className="">
-                      <span className="">{initials}</span>
+                  <div
+                    className="position-absolute inset-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-3"
+                    style={{ top: 0, left: 0, backgroundColor: 'rgba(11, 20, 16, 0.85)', zIndex: 10 }}
+                  >
+                    <div className="spinner-border text-light" role="status">
+                      <span className="visually-hidden">Loading...</span>
                     </div>
-                    <div className="">
-                      <div className="spinner-border spinner-border-sm" role="status"><span className="visually-hidden">Loading...</span></div>
-                      <span className="">Loading AI...</span>
-                    </div>
+                    <span className="text-white small fw-semibold">Loading Face AI Models...</span>
                   </div>
                 )}
 
                 {registerSuccess && (
-                  <div className="">
-                    <div className="">
-                      <i className="bi bi-check-circle" style={{fontSize: '50px'}} ></i>
-                    </div>
-                    <p className="">Face Registered!</p>
+                  <div
+                    className="position-absolute inset-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-2"
+                    style={{ top: 0, left: 0, backgroundColor: 'rgba(11, 20, 16, 0.8)', zIndex: 10 }}
+                  >
+                    <i className="bi bi-check-circle-fill text-success" style={{ fontSize: '54px' }}></i>
+                    <p className="text-white fw-bold fs-5 mb-0">Face Registered!</p>
                   </div>
                 )}
 
                 {attendSuccess && (
-                  <div className="">
-                    <div className="">
-                      <i className="bi bi-person-check" style={{fontSize: '50px'}} ></i>
-                    </div>
-                    <p className="">Attendance Marked!</p>
+                  <div
+                    className="position-absolute inset-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-2"
+                    style={{ top: 0, left: 0, backgroundColor: 'rgba(11, 20, 16, 0.8)', zIndex: 10 }}
+                  >
+                    <i className="bi bi-person-check-fill text-success" style={{ fontSize: '54px' }}></i>
+                    <p className="text-white fw-bold fs-5 mb-0">Attendance Marked!</p>
                   </div>
                 )}
               </div>
@@ -372,167 +359,212 @@ const EmployeeAttendance = () => {
           </div>
 
           {/* RIGHT: Action Panels */}
-          <div className="">
-
-            {/* STEP 1 */}
+          <div className="col-lg-6">
+            {/* STEP 1: Register Face */}
             {!hideRegistrationStep && (
-              <div className="">
-                <div className="">
-                  {mode !== 'register' && (
-                    <div className=" ${faceRegistered ? '' : ''}">
+              <div className="app-surface p-4 h-100 d-flex flex-column justify-content-between">
+                <div>
+                <div className="d-flex align-items-center gap-3 mb-3">
+                  {activeMode !== 'register' && (
+                    <div
+                      className="rounded-circle d-flex align-items-center justify-content-center fw-bold"
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        backgroundColor: faceRegistered ? 'var(--brand-accent)' : 'var(--brand-primary)',
+                        color: '#fff',
+                      }}
+                    >
                       1
                     </div>
                   )}
                   <div>
-                    <h2 className="">Register Your Face</h2>
-                    <p className="">One-time setup to enable attendance</p>
+                    <h5 className="fw-bold mb-0 text-theme-primary">Register Your Face</h5>
+                    <p className="small text-theme-muted mb-0">One-time setup to enable attendance</p>
                   </div>
                 </div>
 
-                <div className="">
+                <div className="app-surface-soft p-3 d-flex align-items-center gap-3 mb-3">
                   {employeeInfo?.face_image ? (
-                    <div className="">
-                      <img src={employeeInfo.face_image} alt="Registered" />
-                    </div>
+                    <img
+                      src={employeeInfo.face_image}
+                      alt="Registered"
+                      className="rounded-circle object-fit-cover"
+                      style={{ width: '48px', height: '48px' }}
+                    />
                   ) : (
-                    <div className="">
-                      <span className="">{initials}</span>
+                    <div
+                      className="rounded-circle d-flex align-items-center justify-content-center fw-bold"
+                      style={{ width: '48px', height: '48px', backgroundColor: 'var(--brand-soft)', color: 'var(--brand-primary)' }}
+                    >
+                      {initials}
                     </div>
                   )}
                   <div>
-                    <p className="">{employeeInfo?.name}</p>
-                    <p className={faceRegistered ? '' : ''}>
+                    <div className="fw-semibold text-theme-primary">{employeeInfo?.name || 'Employee'}</div>
+                    <div className={`small ${faceRegistered ? 'text-accent' : 'text-theme-muted'}`}>
                       {faceRegistered ? '✓ Face registered — can re-register anytime' : '⚠ No face data saved yet'}
-                    </p>
+                    </div>
                   </div>
                 </div>
 
                 {registerError && (
-                  <div className="">
-                    <i className="bi bi-alertcircle" style={{fontSize: '16px'}} ></i>
-                    <p className="">{registerError}</p>
+                  <div className="p-3 mb-3 rounded-3 small d-flex align-items-center gap-2" style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                    <i className="bi bi-exclamation-circle"></i>
+                    <span>{registerError}</span>
                   </div>
                 )}
 
                 {registerSuccess && (
-                  <div className="">
-                    <i className="bi bi-check-circle" style={{fontSize: '16px'}} ></i>
-                    <p className="">Face registered! Step 2 is now unlocked.</p>
+                  <div className="p-3 mb-3 rounded-3 small d-flex align-items-center justify-content-between gap-2" style={{ backgroundColor: 'var(--brand-accent-soft)', color: 'var(--brand-accent)' }}>
+                    <span className="d-flex align-items-center gap-2">
+                      <i className="bi bi-check-circle-fill"></i>
+                      <span>Face registered! You can now mark attendance.</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSearchParams({ mode: 'attendance' }, { replace: true })}
+                      className="btn app-btn-primary btn-sm px-3 py-1"
+                      style={{ fontSize: '12px' }}
+                    >
+                      Check In Now
+                    </button>
                   </div>
                 )}
+                </div>
 
                 <button
                   onClick={handleRegisterFace}
                   disabled={!modelsLoaded || registering || registerSuccess}
-                  className={`${''} ${
-                    !modelsLoaded || registering || registerSuccess
-                      ? ''
-                      : faceRegistered
-                        ? ''
-                        : ''
-                  }`}
+                  className="btn app-btn-primary w-100 py-3 d-flex align-items-center justify-content-center gap-2"
                 >
                   {registering ? (
-                    <><div className="spinner-border spinner-border-sm" role="status"><span className="visually-hidden">Loading...</span></div> Scanning Face...</>
+                    <>
+                      <div className="spinner-border spinner-border-sm" role="status">
+                        <span className="visually-hidden">Loading...</span>
+                      </div>
+                      <span>Scanning Face...</span>
+                    </>
                   ) : registerSuccess ? (
-                    <><i className="bi bi-check-circle" style={{fontSize: '20px'}} ></i> Registered Successfully!</>
+                    <>
+                      <i className="bi bi-check-circle-fill"></i>
+                      <span>Registered Successfully!</span>
+                    </>
                   ) : faceRegistered ? (
-                    <><i className="bi bi-refreshcw" style={{fontSize: '20px'}} ></i> Re-Register Face</>
+                    <>
+                      <i className="bi bi-arrow-clockwise"></i>
+                      <span>Re-Register Face</span>
+                    </>
                   ) : (
-                    <><i className="bi bi-camera" style={{fontSize: '20px'}} ></i> Register My Face</>
+                    <>
+                      <i className="bi bi-camera"></i>
+                      <span>Register My Face</span>
+                    </>
                   )}
                 </button>
               </div>
             )}
 
-            {/* STEP 2 */}
+            {/* STEP 2: Mark Attendance */}
             {!hideAttendanceStep && (
-              <div className=" ${!faceRegistered ? '' : ''}">
-                <div className="">
-                  {mode !== 'attendance' && (
-                    <div className={`${''} ${
-                      attendSuccess || alreadyMarked || faceRegistered ? '' : ''
-                    }`}>
-                      2
-                    </div>
-                  )}
-                  <div>
-                    <h2 className="">Mark Attendance</h2>
-                    <p className="">
-                      {!faceRegistered
-                        ? 'Complete Step 1 first'
-                        : alreadyMarked
+              <div className="app-surface p-4 h-100 d-flex flex-column justify-content-between">
+                <div>
+                <div className="d-flex align-items-center justify-content-between mb-3">
+                  <div className="d-flex align-items-center gap-3">
+                    {activeMode !== 'attendance' && (
+                      <div
+                        className="rounded-circle d-flex align-items-center justify-content-center fw-bold"
+                        style={{
+                          width: '36px',
+                          height: '36px',
+                          backgroundColor: attendSuccess || alreadyMarked ? 'var(--brand-accent)' : 'var(--brand-primary)',
+                          color: '#fff',
+                        }}
+                      >
+                        2
+                      </div>
+                    )}
+                    <div>
+                      <h5 className="fw-bold mb-0 text-theme-primary">Mark Attendance</h5>
+                      <p className="small text-theme-muted mb-0">
+                        {!faceRegistered
+                          ? 'Complete Step 1 first'
+                          : alreadyMarked
                           ? 'Already logged in today'
                           : withinWindow
-                            ? 'Ready — window is open'
-                            : `Window: ${employeeInfo?.attendance_start_time} – ${employeeInfo?.attendance_end_time}`}
-                    </p>
+                          ? 'Ready — shift window is open'
+                          : `Window: ${employeeInfo?.attendance_start_time} – ${employeeInfo?.attendance_end_time}`}
+                      </p>
+                    </div>
                   </div>
-                  {faceRegistered ? (
-                    <i className="bi bi-unlock" style={{fontSize: '16px'}} ></i>
-                  ) : (
-                    <i className="bi bi-lock" style={{fontSize: '16px'}} ></i>
-                  )}
+                  <i className={`bi ${faceRegistered ? 'bi-unlock text-accent' : 'bi-lock text-theme-muted'} fs-5`}></i>
                 </div>
 
                 {alreadyMarked && !attendSuccess && (
-                  <div className="">
-                    <i className="bi bi-check-circle" style={{fontSize: '20px'}} ></i>
+                  <div className="p-3 mb-3 rounded-3 d-flex align-items-center gap-3" style={{ backgroundColor: 'var(--brand-accent-soft)', color: 'var(--brand-accent)' }}>
+                    <i className="bi bi-check-circle-fill fs-5"></i>
                     <div>
-                      <p className="">Attendance already marked for today!</p>
-                      <p className="">See you tomorrow 👋</p>
+                      <div className="fw-bold small">Attendance already marked for today!</div>
+                      <div className="small opacity-75">See you tomorrow 👋</div>
                     </div>
                   </div>
                 )}
 
                 {attendError && (
-                  <div className="">
-                    <i className="bi bi-alertcircle" style={{fontSize: '16px'}} ></i>
-                    <p className="">{attendError}</p>
+                  <div className="p-3 mb-3 rounded-3 small d-flex align-items-center gap-2" style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                    <i className="bi bi-exclamation-circle"></i>
+                    <span>{attendError}</span>
                   </div>
                 )}
 
                 {attendSuccess && (
-                  <div className="">
-                    <i className="bi bi-check-circle" style={{fontSize: '16px'}} ></i>
-                    <p className="">Attendance marked! Redirecting...</p>
+                  <div className="p-3 mb-3 rounded-3 small d-flex align-items-center gap-2" style={{ backgroundColor: 'var(--brand-accent-soft)', color: 'var(--brand-accent)' }}>
+                    <i className="bi bi-check-circle-fill"></i>
+                    <span>Attendance marked! Redirecting to dashboard...</span>
                   </div>
                 )}
+                </div>
 
                 <button
                   onClick={handleMarkAttendance}
                   disabled={!faceRegistered || !modelsLoaded || verifying || attendSuccess || alreadyMarked || !withinWindow}
-                  className={`${''} ${
-                    faceRegistered && modelsLoaded && !verifying && !attendSuccess && !alreadyMarked && withinWindow
-                      ? ''
-                      : ''
-                  }`}
+                  className="btn app-btn-primary w-100 py-3 d-flex align-items-center justify-content-center gap-2"
                 >
                   {verifying ? (
-                    <><div className="spinner-border spinner-border-sm" role="status"><span className="visually-hidden">Loading...</span></div> Verifying Face...</>
+                    <>
+                      <div className="spinner-border spinner-border-sm" role="status">
+                        <span className="visually-hidden">Loading...</span>
+                      </div>
+                      <span>Verifying Face...</span>
+                    </>
                   ) : attendSuccess || alreadyMarked ? (
-                    <><i className="bi bi-check-circle" style={{fontSize: '20px'}} ></i> Attendance Marked</>
+                    <>
+                      <i className="bi bi-check-circle-fill"></i>
+                      <span>Attendance Marked</span>
+                    </>
                   ) : !faceRegistered ? (
-                    <><i className="bi bi-lock" style={{fontSize: '20px'}} ></i> Register Face First (Step 1)</>
+                    <>
+                      <i className="bi bi-lock"></i>
+                      <span>Register Face First (Step 1)</span>
+                    </>
                   ) : !withinWindow ? (
-                    <><i className="bi bi-clock" style={{fontSize: '20px'}} ></i> Outside Attendance Window</>
+                    <>
+                      <i className="bi bi-clock"></i>
+                      <span>Outside Attendance Window</span>
+                    </>
                   ) : (
-                    <><i className="bi bi-person-check" style={{fontSize: '20px'}} ></i> Verify &amp; Mark Present</>
+                    <>
+                      <i className="bi bi-person-check-fill"></i>
+                      <span>Verify &amp; Mark Present</span>
+                    </>
                   )}
                 </button>
               </div>
             )}
-            
-          </div>
         </div>
       </div>
-    </div>
+    </EmployeeLayout>
   );
 };
 
 export default EmployeeAttendance;
-
-
-
-
-

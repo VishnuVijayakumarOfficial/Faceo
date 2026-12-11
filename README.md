@@ -84,6 +84,45 @@ CREATE TABLE attendance (
 
 ---
 
+### 4. `employee_tasks` Table (To-Do Updates & Hybrid RAG)
+```sql
+CREATE TABLE employee_tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    employee_id UUID REFERENCES employees(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT,
+    priority TEXT DEFAULT 'Medium' CHECK (priority IN ('Low', 'Medium', 'High')),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed')),
+    work_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    started_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT now(),
+    updated_at TIMESTAMPTZ DEFAULT now()
+);
+```
+
+### 5. `workspace_events` Table (Google Meet, Calendar & Reminders via MCP)
+```sql
+CREATE TABLE workspace_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    item_type TEXT NOT NULL CHECK (item_type IN ('meeting', 'reminder')),
+    title TEXT NOT NULL,
+    description TEXT,
+    start_time TIMESTAMPTZ,
+    end_time TIMESTAMPTZ,
+    calendar_url TEXT,
+    meet_url TEXT,
+    audience TEXT DEFAULT 'all',
+    employee_id UUID REFERENCES employees(id) ON DELETE SET NULL,
+    created_by TEXT,
+    status TEXT DEFAULT 'scheduled',
+    delivery_mode TEXT,
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+```
+
+---
+
 ## 🛠️ Tech Stack
 
 * **Frontend:** React 19, Vite 8, GSAP (animations)

@@ -1,16 +1,54 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
+import EmployeeLayout from '../../../components/EmployeeLayout';
+import WorkspaceCollabPanel from '../../../components/WorkspaceCollabPanel';
+import {
+  fetchEmployeeTasks,
+  createEmployeeTask,
+  updateEmployeeTaskStatus,
+  deleteEmployeeTask,
+} from '../../../utils/taskService';
 
+const formatTaskTime = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
+const formatShiftWindow = (start, end) => {
+  if (!start || !end) return 'Flexible Shift';
+  return `${start.slice(0, 5)} – ${end.slice(0, 5)}`;
+};
 
 const EmployeeDashboard = () => {
   const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const tabParam = searchParams.get('tab');
+  const activeSection = tabParam === 'tasks' || tabParam === 'workspace' ? tabParam : 'overview';
+
   const [employeeInfo, setEmployeeInfo] = useState(null);
   const [history, setHistory] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [tasksLocalFallback, setTasksLocalFallback] = useState(false);
+  const [taskFilter, setTaskFilter] = useState('All');
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskDesc, setTaskDesc] = useState('');
+  const [taskPriority, setTaskPriority] = useState('Medium');
+  const [savingTask, setSavingTask] = useState(false);
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
-  
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
@@ -20,7 +58,7 @@ const EmployeeDashboard = () => {
         .eq('id', user.id)
         .maybeSingle();
 
-      if (user.id !== 'demo-user-id' && !empData) {
+      if (!empData) {
         signOut();
         navigate('/?error=deactivated#login-section');
         return;
@@ -36,234 +74,722 @@ const EmployeeDashboard = () => {
         .limit(10);
 
       setHistory(historyData || []);
+
+      try {
+        const { tasks: loadedTasks, usingLocalFallback } = await fetchEmployeeTasks(user.id);
+        setTasks(loadedTasks);
+        setTasksLocalFallback(usingLocalFallback);
+      } catch (err) {
+        console.error('Error loading tasks:', err);
+      }
+
       setLoading(false);
     };
 
     fetchData();
   }, [user.id, navigate, signOut]);
 
-  const isTodayMarked = () => {
-    const today = new Date().toISOString().split('T')[0];
-    return history.some(rec => rec.date === today);
+  const selectSection = (section) => {
+    if (section === 'overview') {
+      setSearchParams({}, { replace: true });
+    } else {
+      setSearchParams({ tab: section }, { replace: true });
+    }
   };
 
-  const isFaceRegistered = () => !!(employeeInfo?.face_descriptor);
+  const handleAddTask = async (e) => {
+    e.preventDefault();
+    if (!taskTitle.trim()) return;
+    setSavingTask(true);
+    try {
+      const { task, usingLocalFallback } = await createEmployeeTask({
+        employeeId: user.id,
+        title: taskTitle,
+        description: taskDesc,
+        priority: taskPriority,
+      });
+      setTasks((prev) => [task, ...prev]);
+      setTasksLocalFallback(usingLocalFallback);
+      setTaskTitle('');
+      setTaskDesc('');
+      setTaskPriority('Medium');
+      toast.success('Task added to your to-do list');
+    } catch (err) {
+      toast.error(err.message || 'Could not add task');
+    } finally {
+      setSavingTask(false);
+    }
+  };
+
+  const handleStatusChange = async (task, nextStatus) => {
+    try {
+      const { task: updated, usingLocalFallback } = await updateEmployeeTaskStatus({
+        task,
+        nextStatus,
+        employeeId: user.id,
+      });
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
+      setTasksLocalFallback(usingLocalFallback);
+      toast.success(
+        nextStatus === 'completed'
+          ? 'Task marked completed!'
+          : nextStatus === 'in_progress'
+          ? 'Task marked as Working On'
+          : 'Task moved to To Do'
+      );
+    } catch (err) {
+      toast.error(err.message || 'Failed to update task');
+    }
+  };
+
+  const handleDeleteTask = async (taskId) => {
+    try {
+      const { usingLocalFallback } = await deleteEmployeeTask({
+        taskId,
+        employeeId: user.id,
+      });
+      setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      setTasksLocalFallback(usingLocalFallback);
+      toast.success('Task removed');
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete task');
+    }
+  };
+
+  const todayIso = now.toISOString().split('T')[0];
+  const todayMarked = history.some((rec) => rec.date === todayIso);
+  const faceRegistered = !!(employeeInfo?.face_descriptor);
 
   const attendanceRate = () => {
     if (history.length === 0) return 0;
-    const present = history.filter(r => r.status === 'Present').length;
+    const present = history.filter((r) => r.status === 'Present').length;
     return Math.round((present / history.length) * 100);
   };
 
   const getGreeting = () => {
-    const hour = new Date().getHours();
+    const hour = now.getHours();
     if (hour < 12) return 'Good morning';
     if (hour < 18) return 'Good afternoon';
     return 'Good evening';
   };
 
+  const displayName = employeeInfo?.name || user?.user_metadata?.full_name || 'Employee';
+  const completedTaskCount = tasks.filter((t) => t.status === 'completed').length;
+  const inProgressTaskCount = tasks.filter((t) => t.status === 'in_progress').length;
+  const pendingTaskCount = tasks.filter((t) => t.status !== 'completed').length;
+  const taskCompletionPct = tasks.length > 0 ? Math.round((completedTaskCount / tasks.length) * 100) : 0;
+
+  const filteredTasks = tasks.filter((t) => {
+    if (taskFilter === 'All') return true;
+    if (taskFilter === 'Working On') return t.status === 'in_progress';
+    if (taskFilter === 'To Do') return t.status === 'pending';
+    if (taskFilter === 'Completed') return t.status === 'completed';
+    return true;
+  });
+
+  const sectionMeta = {
+    overview: {
+      title: 'Overview',
+      subtitle: `${getGreeting()}, ${displayName} • ${employeeInfo?.designation || 'Team Member'}`,
+    },
+    tasks: {
+      title: 'My Work Tasks',
+      subtitle: 'Track active tasks, progress, and completion timestamps',
+    },
+    workspace: {
+      title: 'Meet & Reminders',
+      subtitle: 'Schedule Google Meet video calls and manage personal reminders',
+    },
+  };
+
   if (loading) {
     return (
-      <div className={`min-vh-100 d-flex flex-column align-items-center justify-content-center bg-light`}>
-        <div className="spinner-border spinner-border-sm" role="status"><span className="visually-hidden">Loading...</span></div>
-        <p className="text-secondary fw-bold">Loading your dashboard...</p>
+      <div className="app-shell min-vh-100 d-flex flex-column align-items-center justify-content-center gap-3">
+        <div className="spinner-border" style={{ color: 'var(--brand-primary)' }} role="status">
+          <span className="visually-hidden">Loading...</span>
+        </div>
+        <p className="text-theme-secondary fw-semibold mb-0">Loading your dashboard...</p>
       </div>
     );
   }
 
   return (
-    <div className={`min-vh-100 bg-light`}>
-      <div className="container-fluid max-w-7xl mx-auto p-4">
-
-        {/* Unified Header */}
-        <header className={`card border-0 shadow-sm rounded-4 mb-4 bg-white`}>
-          <div className="card-body p-4 p-md-5">
-            <div className="d-flex justify-content-between align-items-start mb-4">
-              <div className="d-flex align-items-center">
-                <i className="bi bi-scanface text-primary me-2" style={{fontSize: '24px'}} ></i>
-                <div>
-                  <h4 className="mb-0 fw-bold">FAR<span className="text-primary">AI</span></h4>
-                  <small className="text-secondary">Employee Portal</small>
-                </div>
-              </div>
-              
-              <div>
-                
-                <button onClick={signOut} className="btn btn-outline-danger btn-sm p-2 rounded-circle">
-                  <i className="bi bi-box-arrow-right" style={{fontSize: '16px'}} ></i>
-                </button>
-              </div>
-            </div>
-
-            <div className="d-flex align-items-center mt-3">
-              {employeeInfo?.face_image ? (
-                <img src={employeeInfo.face_image} alt={employeeInfo.name} className="rounded-circle border border-4 border-light shadow-sm me-4" style={{width: '80px', height: '80px', objectFit: 'cover'}} />
-              ) : (
-                <div className="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center me-4" style={{width: '80px', height: '80px'}}>
-                  <i className="bi bi-person" style={{fontSize: '32px'}} ></i>
-                </div>
-              )}
-              <div>
-                <p className="text-secondary mb-1">{getGreeting()},</p>
-                <h2 className="fw-bold mb-1">{employeeInfo?.name}</h2>
-                <p className="text-secondary mb-0">{employeeInfo?.designation} • {employeeInfo?.department}</p>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* Face Registration Status Card */}
-        <div className={`card border-0 shadow-sm rounded-4 mb-4 bg-white`}>
-          <div className="card-body p-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between">
-            {isFaceRegistered() ? (
-              <>
-                <div className="d-flex align-items-center mb-3 mb-md-0">
-                  <div className="position-relative me-4">
-                    <div className="bg-success text-white rounded-circle p-3 d-flex align-items-center justify-content-center shadow-sm">
-                      <i className="bi bi-camera" style={{fontSize: '24px'}} ></i>
-                    </div>
-                    <div className="position-absolute bottom-0 end-0 bg-white rounded-circle p-1 shadow-sm text-success">
-                      <i className="bi bi-check" style={{fontSize: '14px'}}  strokeWidth={4}></i>
-                    </div>
-                  </div>
-                  <div>
-                    <h5 className="fw-bold text-success mb-1 d-flex align-items-center">
-                      Face Registered Successfully
-                    </h5>
-                    <p className="text-secondary mb-1">Your face is registered and ready for attendance verification.</p>
-                    <small className="text-muted d-flex align-items-center">
-                      <i className="bi bi-calendar me-1" style={{fontSize: '14px'}} ></i> Last updated: {new Date().toLocaleDateString()}
-                    </small>
-                  </div>
-                </div>
-                <button
-                  onClick={() => navigate('/employee/attendance?mode=register')}
-                  className="btn btn-outline-secondary"
-                >
-                  <i className="bi bi-pencil me-2" style={{fontSize: '16px'}} ></i>
-                  Edit Face
-                </button>
-              </>
-            ) : (
-              <>
-                <div className="d-flex align-items-center mb-3 mb-md-0">
-                  <div className="bg-warning bg-opacity-10 text-warning rounded-circle p-3 me-4">
-                    <i className="bi bi-camera" style={{fontSize: '32px'}} ></i>
-                  </div>
-                  <div>
-                    <h5 className="fw-bold mb-1">No Face Registered</h5>
-                    <p className="text-secondary mb-0">Register your face to start marking attendance.</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => navigate('/employee/attendance?mode=register')}
-                  className="btn btn-primary"
-                >
-                  <i className="bi bi-camera me-2" style={{fontSize: '16px'}} ></i>
-                  Register Face Now
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="row g-4">
-          {/* Left Column */}
-          <div className="col-lg-6">
-            {/* Daily Attendance Action Card */}
-            <div className={`card border-0 shadow-sm rounded-4 h-100 bg-white`}>
-              <div className="card-body p-4 d-flex flex-column">
-                <h5 className="card-title fw-bold mb-1">Daily Attendance</h5>
-                <p className="text-secondary mb-4">Mark your attendance using AI face recognition.</p>
-
-                <div className={`p-4 rounded-4 mb-4 flex-grow-1 d-flex flex-column justify-content-center bg-light`}>
-                  <div className="d-flex justify-content-between align-items-center mb-4">
-                    <div>
-                      <p className="text-secondary mb-1">Today's Status</p>
-                      {isTodayMarked() ? (
-                        <h4 className="fw-bold text-success d-flex align-items-center mb-0">
-                          <i className="bi bi-checkcircle2 me-2" style={{fontSize: '24px'}} ></i>
-                          Checked In
-                        </h4>
-                      ) : (
-                        <h4 className="fw-bold text-secondary mb-0">Not Checked In</h4>
-                      )}
-                    </div>
-                    <div className="text-end">
-                      <h4 className="fw-bold mb-1">{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</h4>
-                      <p className="text-secondary mb-0">{new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => navigate(isFaceRegistered() ? '/employee/attendance?mode=attendance' : '/employee/attendance?mode=register')}
-                    className="btn btn-primary btn-lg w-100 rounded-pill shadow-sm"
-                  >
-                    <i className="bi bi-camera me-2" style={{fontSize: '20px'}} ></i>
-                    Mark Attendance
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column - Attendance History */}
-          <div className="col-lg-6">
-            <div className={`card border-0 shadow-sm rounded-4 h-100 bg-white`}>
-              <div className="card-body p-4 d-flex flex-column">
-                <div className="d-flex justify-content-between align-items-center mb-4">
-                  <h5 className="card-title fw-bold mb-0">Attendance History</h5>
-                  <div className="badge bg-primary bg-opacity-10 text-primary d-flex align-items-center py-2 px-3 rounded-pill">
-                    <i className="bi bi-trendingup me-1" style={{fontSize: '16px'}} ></i>
-                    {attendanceRate()}% Rate
-                  </div>
-                </div>
-
-                <div className="flex-grow-1 overflow-auto pe-2">
-                  {history.length === 0 ? (
-                    <div className="text-center py-5">
-                      <i className="bi bi-calendar text-secondary opacity-50 mb-3" style={{fontSize: '48px'}} ></i>
-                      <h6 className="fw-bold text-secondary">No attendance records yet.</h6>
-                      <p className="text-muted small">Your history will appear here after your first check-in.</p>
-                    </div>
-                  ) : history.map((record) => (
-                    <div key={record.id} className="d-flex justify-content-between align-items-center py-3 border-bottom border-light">
-                      <div className="d-flex align-items-center">
-                        <div className={`p-2 rounded-3 me-3 ${record.status === 'Present' ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'}`}>
-                          <i className="bi bi-calendar" style={{fontSize: '20px'}} ></i>
-                        </div>
+    <EmployeeLayout
+      title={sectionMeta[activeSection].title}
+      subtitle={sectionMeta[activeSection].subtitle}
+      activeSection={activeSection}
+      onSelectSection={selectSection}
+      employeeInfo={employeeInfo}
+      pendingTaskCount={pendingTaskCount}
+      faceRegistered={faceRegistered}
+      todayMarked={todayMarked}
+    >
+      {/* SECTION 1: OVERVIEW (Compact, single-screen summary) */}
+            {activeSection === 'overview' && (
+              <div className="d-flex flex-column gap-4">
+                {/* 4 KPI Summary Cards */}
+                <div className="row g-3">
+                  <div className="col-sm-6 col-xl-3">
+                    <div className="app-surface p-3 h-100 d-flex flex-column justify-content-between">
+                      <div className="d-flex align-items-center justify-content-between mb-2">
+                        <span className="small fw-semibold text-theme-muted">Today&apos;s Status</span>
+                        <span
+                          className={`badge rounded-pill ${todayMarked ? 'app-badge-success' : 'app-badge-warning'}`}
+                          style={{ fontSize: '11px' }}
+                        >
+                          {todayMarked ? 'Checked In' : 'Pending'}
+                        </span>
+                      </div>
+                      <div className="d-flex align-items-end justify-content-between gap-2">
                         <div>
-                          <h6 className="fw-bold mb-1">
-                            {new Date(record.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                            {new Date(record.date).toISOString().split('T')[0] === new Date().toISOString().split('T')[0] && (
-                              <span className="text-primary ms-1">(Today)</span>
-                            )}
-                          </h6>
+                          <h5 className="fw-bold mb-0 text-theme-primary">
+                            {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </h5>
+                          <small className="text-theme-muted" style={{ fontSize: '11.5px' }}>
+                            Shift: {formatShiftWindow(employeeInfo?.attendance_start_time, employeeInfo?.attendance_end_time)}
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(
+                              faceRegistered ? '/employee/attendance?mode=attendance' : '/employee/attendance?mode=register'
+                            )
+                          }
+                          className="btn app-btn-soft btn-sm px-2 py-1"
+                          style={{ fontSize: '12px' }}
+                        >
+                          {todayMarked ? 'View' : 'Check In'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="col-sm-6 col-xl-3">
+                    <div className="app-surface p-3 h-100 d-flex flex-column justify-content-between">
+                      <div className="d-flex align-items-center justify-content-between mb-2">
+                        <span className="small fw-semibold text-theme-muted">Face ID Status</span>
+                        <span
+                          className={`badge rounded-pill ${faceRegistered ? 'app-badge-success' : 'app-badge-warning'}`}
+                          style={{ fontSize: '11px' }}
+                        >
+                          {faceRegistered ? 'Active' : 'Not Set'}
+                        </span>
+                      </div>
+                      <div className="d-flex align-items-end justify-content-between gap-2">
+                        <div>
+                          <h5 className="fw-bold mb-0 text-theme-primary">
+                            {faceRegistered ? 'Enrolled' : 'Action Needed'}
+                          </h5>
+                          <small className="text-theme-muted" style={{ fontSize: '11.5px' }}>
+                            {faceRegistered ? 'Ready for quick scan' : 'Enroll once to check in'}
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/employee/attendance?mode=register')}
+                          className="btn app-btn-outline btn-sm px-2 py-1"
+                          style={{ fontSize: '12px' }}
+                        >
+                          {faceRegistered ? 'Update' : 'Enroll'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="col-sm-6 col-xl-3">
+                    <div className="app-surface p-3 h-100 d-flex flex-column justify-content-between">
+                      <div className="d-flex align-items-center justify-content-between mb-2">
+                        <span className="small fw-semibold text-theme-muted">Attendance Rate</span>
+                        <span className="badge rounded-pill app-badge-brand" style={{ fontSize: '11px' }}>
+                          {history.length} Logs
+                        </span>
+                      </div>
+                      <div className="d-flex align-items-end justify-content-between gap-2">
+                        <div>
+                          <h5 className="fw-bold mb-0 text-brand">{attendanceRate()}%</h5>
+                          <small className="text-theme-muted" style={{ fontSize: '11.5px' }}>
+                            Recent attendance score
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/employee/reports')}
+                          className="btn app-btn-outline btn-sm px-2 py-1"
+                          style={{ fontSize: '12px' }}
+                        >
+                          Reports
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="col-sm-6 col-xl-3">
+                    <div className="app-surface p-3 h-100 d-flex flex-column justify-content-between">
+                      <div className="d-flex align-items-center justify-content-between mb-2">
+                        <span className="small fw-semibold text-theme-muted">Work Tasks</span>
+                        <span className="badge rounded-pill app-badge-brand" style={{ fontSize: '11px' }}>
+                          {taskCompletionPct}% Done
+                        </span>
+                      </div>
+                      <div className="d-flex align-items-end justify-content-between gap-2">
+                        <div>
+                          <h5 className="fw-bold mb-0 text-theme-primary">
+                            {completedTaskCount}/{tasks.length}
+                          </h5>
+                          <small className="text-theme-muted" style={{ fontSize: '11.5px' }}>
+                            {inProgressTaskCount} actively working
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => selectSection('tasks')}
+                          className="btn app-btn-soft btn-sm px-2 py-1"
+                          style={{ fontSize: '12px' }}
+                        >
+                          Open Tasks
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2-Column Main Hub */}
+                <div className="row g-4">
+                  {/* Left: Quick Access Directory (Everything available at a glance) */}
+                  <div className="col-lg-6">
+                    <div className="app-surface p-4 h-100 d-flex flex-column justify-content-between">
+                      <div>
+                        <div className="d-flex align-items-center justify-content-between mb-3">
+                          <div>
+                            <h5 className="fw-bold mb-0 text-theme-primary">Quick Access</h5>
+                            <small className="text-theme-secondary">Everything available in your portal</small>
+                          </div>
+                          <span className="small text-theme-muted fw-medium">
+                            {now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                          </span>
+                        </div>
+
+                        <div className="row g-2 mb-3">
+                          {[
+                            {
+                              icon: 'bi-person-bounding-box',
+                              title: faceRegistered ? 'Face Check-In' : 'Enroll Face ID',
+                              desc: todayMarked ? 'Already marked today' : 'Verify & mark attendance',
+                              action: () =>
+                                navigate(
+                                  faceRegistered
+                                    ? '/employee/attendance?mode=attendance'
+                                    : '/employee/attendance?mode=register'
+                                ),
+                            },
+                            {
+                              icon: 'bi-check2-square',
+                              title: 'My Work Tasks',
+                              desc: `${pendingTaskCount} pending • ${inProgressTaskCount} active`,
+                              action: () => selectSection('tasks'),
+                            },
+                            {
+                              icon: 'bi-camera-video',
+                              title: 'Meet & Reminders',
+                              desc: 'Video calls & timed alerts',
+                              action: () => selectSection('workspace'),
+                            },
+                            {
+                              icon: 'bi-file-earmark-spreadsheet',
+                              title: 'Attendance Reports',
+                              desc: 'Filter logs & export CSV',
+                              action: () => navigate('/employee/reports'),
+                            },
+                          ].map((tile) => (
+                            <div className="col-sm-6" key={tile.title}>
+                              <button
+                                type="button"
+                                onClick={tile.action}
+                                className="app-surface-soft w-100 p-3 text-start border-0 h-100 d-flex align-items-start gap-3"
+                                style={{ transition: 'transform 0.15s ease' }}
+                              >
+                                <div
+                                  className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                                  style={{
+                                    width: '38px',
+                                    height: '38px',
+                                    backgroundColor: 'var(--brand-soft)',
+                                    color: 'var(--brand-primary)',
+                                  }}
+                                >
+                                  <i className={`bi ${tile.icon}`}></i>
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="fw-bold text-theme-primary small">{tile.title}</div>
+                                  <div className="text-theme-muted" style={{ fontSize: '11.5px' }}>
+                                    {tile.desc}
+                                  </div>
+                                </div>
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       </div>
-                      <span className={`badge ${record.status === 'Present' ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger'} rounded-pill`}>
-                        • {record.status}
-                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(
+                            faceRegistered ? '/employee/attendance?mode=attendance' : '/employee/attendance?mode=register'
+                          )
+                        }
+                        className="btn app-btn-primary w-100 py-3 d-flex align-items-center justify-content-center gap-2"
+                      >
+                        <i className="bi bi-camera-video fs-5"></i>
+                        <span>
+                          {!faceRegistered
+                            ? 'Register Face to Start'
+                            : todayMarked
+                            ? 'Checked In Today — Open Scanner'
+                            : 'Mark Daily Attendance Now'}
+                        </span>
+                      </button>
                     </div>
-                  ))}
+                  </div>
+
+                  {/* Right: Compact Recent Attendance */}
+                  <div className="col-lg-6">
+                    <div className="app-surface p-4 h-100 d-flex flex-column">
+                      <div className="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                          <h5 className="fw-bold mb-0 text-theme-primary">Recent Attendance</h5>
+                          <small className="text-theme-secondary">Latest check-ins recorded</small>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/employee/reports')}
+                          className="btn btn-link text-decoration-none text-brand fw-semibold p-0 small"
+                        >
+                          Full History &rarr;
+                        </button>
+                      </div>
+
+                      <div className="flex-grow-1">
+                        {history.length === 0 ? (
+                          <div className="app-surface-soft text-center py-5 px-3">
+                            <i className="bi bi-calendar text-theme-muted opacity-50 d-block mb-2 fs-2"></i>
+                            <div className="fw-bold text-theme-secondary small">No attendance records yet</div>
+                            <p className="text-theme-muted mb-0" style={{ fontSize: '12px' }}>
+                              Your logs will appear here after your first Face ID check-in.
+                            </p>
+                          </div>
+                        ) : (
+                          history.slice(0, 5).map((record) => {
+                            const recDate = new Date(record.date);
+                            const isToday = recDate.toISOString().split('T')[0] === todayIso;
+                            return (
+                              <div
+                                key={record.id}
+                                className="d-flex justify-content-between align-items-center py-2"
+                                style={{ borderBottom: '1px solid var(--border-subtle)' }}
+                              >
+                                <div className="d-flex align-items-center gap-3">
+                                  <div
+                                    className="rounded-3 d-flex align-items-center justify-content-center"
+                                    style={{
+                                      width: '36px',
+                                      height: '36px',
+                                      backgroundColor:
+                                        record.status === 'Present' ? 'var(--brand-accent-soft)' : 'var(--danger-soft)',
+                                      color: record.status === 'Present' ? 'var(--brand-accent)' : 'var(--danger)',
+                                    }}
+                                  >
+                                    <i className="bi bi-calendar-check"></i>
+                                  </div>
+                                  <div>
+                                    <div className="fw-semibold text-theme-primary" style={{ fontSize: '13.5px' }}>
+                                      {recDate.toLocaleDateString('en-GB', {
+                                        day: '2-digit',
+                                        month: 'short',
+                                        year: 'numeric',
+                                      })}
+                                      {isToday && <span className="text-brand ms-2 small">(Today)</span>}
+                                    </div>
+                                    {record.login_time && (
+                                      <div className="text-theme-muted" style={{ fontSize: '11px' }}>
+                                        Checked in at {formatTaskTime(record.login_time)}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                                <span
+                                  className={`badge rounded-pill px-3 py-1 ${
+                                    record.status === 'Present' ? 'app-badge-success' : 'app-badge-danger'
+                                  }`}
+                                >
+                                  {record.status}
+                                </span>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                
-                {history.length > 0 && (
-                  <button className="btn btn-link text-decoration-none text-primary fw-bold mt-3" onClick={() => navigate('/employee/reports')}>
-                    View All History &rarr;
-                  </button>
-                )}
               </div>
+            )}
+
+            {/* SECTION 2: MY TASKS */}
+            {activeSection === 'tasks' && (
+              <div className="app-surface p-4 p-md-5">
+                <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+                  <div>
+                    <div className="d-flex align-items-center gap-2 mb-1">
+                      <h4 className="fw-bold mb-0 text-theme-primary">My Work Tasks &amp; To-Do Updates</h4>
+                      <span className="badge rounded-pill app-badge-brand">Synced with Manager AI</span>
+                    </div>
+                    <p className="text-theme-secondary small mb-0">
+                      Log what you are working on and mark tasks completed with automatic timestamps.
+                    </p>
+                  </div>
+
+                  <div className="text-md-end">
+                    <div className="small fw-bold text-theme-primary">
+                      {completedTaskCount}/{tasks.length} Completed ({taskCompletionPct}%)
+                    </div>
+                    <div className="small text-theme-muted">{inProgressTaskCount} actively working</div>
+                  </div>
+                </div>
+
+                {/* Progress Bar */}
+                <div className="rounded-pill overflow-hidden mb-4" style={{ height: '8px', backgroundColor: 'var(--bg-surface-muted)' }}>
+                  <div
+                    style={{
+                      width: `${taskCompletionPct}%`,
+                      height: '100%',
+                      background: 'linear-gradient(90deg, var(--brand-primary), var(--brand-accent))',
+                      transition: 'width 0.35s ease',
+                    }}
+                  />
+                </div>
+
+                {tasksLocalFallback && (
+                  <div
+                    className="p-3 mb-4 rounded-3 small d-flex align-items-center gap-2"
+                    style={{ backgroundColor: 'var(--warning-soft)', color: 'var(--warning)' }}
+                  >
+                    <i className="bi bi-info-circle-fill"></i>
+                    <span>
+                      Tasks are currently saved locally in this browser because the <code>employee_tasks</code> table has not been created in Supabase yet. Run the SQL in <code>README.md</code> to persist tasks in the cloud.
+                    </span>
+                  </div>
+                )}
+
+                {/* Add New Task Form */}
+                <form onSubmit={handleAddTask} className="app-surface-soft p-3 mb-4">
+                  <div className="row g-2 align-items-center">
+                    <div className="col-md-5">
+                      <input
+                        type="text"
+                        required
+                        value={taskTitle}
+                        onChange={(e) => setTaskTitle(e.target.value)}
+                        placeholder="Task title (e.g., Fix login validation)"
+                        className="form-control app-input py-2"
+                      />
+                    </div>
+                    <div className="col-md-4">
+                      <input
+                        type="text"
+                        value={taskDesc}
+                        onChange={(e) => setTaskDesc(e.target.value)}
+                        placeholder="Short notes (optional)"
+                        className="form-control app-input py-2"
+                      />
+                    </div>
+                    <div className="col-6 col-md-1">
+                      <select
+                        value={taskPriority}
+                        onChange={(e) => setTaskPriority(e.target.value)}
+                        className="form-select app-select py-2"
+                        title="Priority"
+                      >
+                        <option value="Low">Low</option>
+                        <option value="Medium">Med</option>
+                        <option value="High">High</option>
+                      </select>
+                    </div>
+                    <div className="col-6 col-md-2">
+                      <button
+                        type="submit"
+                        disabled={savingTask}
+                        className="btn app-btn-primary w-100 py-2 d-inline-flex align-items-center justify-content-center gap-1"
+                      >
+                        <i className="bi bi-plus-lg"></i>
+                        <span>Add Task</span>
+                      </button>
+                    </div>
+                  </div>
+                </form>
+
+                {/* Filter Tabs */}
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                  <div className="segmented-tabs" style={{ maxWidth: '420px' }}>
+                    {['All', 'Working On', 'To Do', 'Completed'].map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setTaskFilter(tab)}
+                        className={`segmented-tab-btn py-2 px-3 ${taskFilter === tab ? 'active' : ''}`}
+                        style={{ fontSize: '13px' }}
+                      >
+                        {tab}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Task List */}
+                <div className="d-flex flex-column gap-3">
+                  {filteredTasks.length === 0 ? (
+                    <div className="text-center py-4 text-theme-muted small">
+                      <i className="bi bi-list-check fs-2 d-block mb-2 opacity-50"></i>
+                      No tasks in this view. Add a task above to track your work progress.
+                    </div>
+                  ) : (
+                    filteredTasks.map((task) => {
+                      const isDone = task.status === 'completed';
+                      const isWorking = task.status === 'in_progress';
+
+                      return (
+                        <div
+                          key={task.id}
+                          className="app-surface-soft p-3 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3"
+                        >
+                          <div className="d-flex align-items-start gap-3">
+                            <div
+                              className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-1"
+                              style={{
+                                width: '36px',
+                                height: '36px',
+                                backgroundColor: isDone
+                                  ? 'var(--brand-accent-soft)'
+                                  : isWorking
+                                  ? 'var(--brand-soft)'
+                                  : 'var(--bg-surface-muted)',
+                                color: isDone
+                                  ? 'var(--brand-accent)'
+                                  : isWorking
+                                  ? 'var(--brand-primary)'
+                                  : 'var(--text-muted)',
+                              }}
+                            >
+                              <i
+                                className={`bi ${
+                                  isDone ? 'bi-check-circle-fill' : isWorking ? 'bi-lightning-charge-fill' : 'bi-circle'
+                                }`}
+                              ></i>
+                            </div>
+
+                            <div>
+                              <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <span
+                                  className={`fw-bold text-theme-primary ${isDone ? 'text-decoration-line-through opacity-75' : ''}`}
+                                >
+                                  {task.title}
+                                </span>
+                                <span
+                                  className={`badge rounded-pill ${
+                                    task.priority === 'High'
+                                      ? 'app-badge-danger'
+                                      : task.priority === 'Low'
+                                      ? 'app-badge-brand'
+                                      : 'app-badge-warning'
+                                  }`}
+                                  style={{ fontSize: '10px' }}
+                                >
+                                  {task.priority || 'Medium'}
+                                </span>
+                              </div>
+
+                              {task.description && (
+                                <p className="small text-theme-secondary mb-1">{task.description}</p>
+                              )}
+
+                              <div className="d-flex flex-wrap gap-3 small text-theme-muted" style={{ fontSize: '11.5px' }}>
+                                {task.started_at && (
+                                  <span>
+                                    <i className="bi bi-play-fill text-brand"></i> Started at {formatTaskTime(task.started_at)}
+                                  </span>
+                                )}
+                                {task.completed_at && (
+                                  <span className="text-accent fw-semibold">
+                                    <i className="bi bi-check2-all"></i> Completed at {formatTaskTime(task.completed_at)}
+                                  </span>
+                                )}
+                                {!task.started_at && !task.completed_at && (
+                                  <span>Added {formatTaskTime(task.created_at)} • Waiting to start</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="d-flex flex-wrap align-items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(task, 'pending')}
+                              className={`btn btn-sm px-3 py-1 rounded-pill ${
+                                task.status === 'pending' ? 'app-btn-primary' : 'app-btn-outline'
+                              }`}
+                              style={{ fontSize: '12px' }}
+                            >
+                              To Do
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(task, 'in_progress')}
+                              className={`btn btn-sm px-3 py-1 rounded-pill ${
+                                task.status === 'in_progress' ? 'app-btn-primary' : 'app-btn-outline'
+                              }`}
+                              style={{ fontSize: '12px' }}
+                            >
+                              Working On
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleStatusChange(task, 'completed')}
+                              className={`btn btn-sm px-3 py-1 rounded-pill ${
+                                task.status === 'completed' ? 'app-btn-primary' : 'app-btn-outline'
+                              }`}
+                              style={{ fontSize: '12px' }}
+                            >
+                              Completed
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTask(task.id)}
+                              title="Delete task"
+                              className="btn btn-sm px-2 py-1 rounded-pill"
+                              style={{
+                                backgroundColor: 'var(--danger-soft)',
+                                color: 'var(--danger)',
+                                border: 'none',
+                              }}
+                            >
+                              <i className="bi bi-trash"></i>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 3: MEET & REMINDERS (Kept mounted so due-reminder alerts stay active on every tab) */}
+            <div className={activeSection === 'workspace' ? '' : 'd-none'}>
+              <WorkspaceCollabPanel role="employee" />
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    </EmployeeLayout>
   );
 };
 
 export default EmployeeDashboard;
-
-
-
-

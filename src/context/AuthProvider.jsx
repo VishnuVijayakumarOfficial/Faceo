@@ -14,8 +14,12 @@ export const AuthProvider = ({ children }) => {
       if (storedUser) {
         try {
           const parsed = JSON.parse(storedUser);
-          setUser(parsed);
-          setRole(parsed.role);
+          if (parsed?.id === 'demo-user-id') {
+            localStorage.removeItem('custom_auth_user');
+          } else {
+            setUser(parsed);
+            setRole(parsed.role);
+          }
         } catch {
           localStorage.removeItem('custom_auth_user');
         }
@@ -30,15 +34,6 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('custom_auth_user');
     setUser(null);
     setRole(null);
-  };
-
-  const signInAsDemo = (userRole) => {
-    setUser({ 
-      id: 'demo-user-id', 
-      email: userRole === 'admin' ? 'admin@demo.com' : 'employee@demo.com',
-      user_metadata: { full_name: 'Demo User' }
-    });
-    setRole(userRole);
   };
 
   const signInManually = async (email, password, expectedRole) => {
@@ -80,11 +75,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, role, loading, signOut, signInAsDemo, signInManually }}>
+    <AuthContext.Provider value={{ user, role, loading, signOut, signInManually }}>
       {children}
     </AuthContext.Provider>
   );
 };
-
-
-

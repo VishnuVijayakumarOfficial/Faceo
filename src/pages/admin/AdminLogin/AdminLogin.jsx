@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
 import { useAuth } from '../../../hooks/useAuth';
+import ThemeToggle from '../../../components/ThemeToggle';
+import BrandLogo from '../../../components/BrandLogo';
 
 const AdminLogin = () => {
   const [email, setEmail] = useState('');
@@ -10,7 +11,7 @@ const AdminLogin = () => {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  const { signInAsDemo, signInManually } = useAuth();
+  const { signInManually } = useAuth();
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -28,61 +29,73 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-light position-relative">
-      <div className="position-absolute top-0 start-0 w-100 h-100 bg-secondary bg-opacity-10"></div>
-      
-      <div className="container position-relative z-1" style={{ maxWidth: '450px' }}>
-        <button 
+    <div className="app-shell min-vh-100 d-flex flex-column justify-content-center position-relative py-4 px-3">
+      <div className="position-fixed top-0 start-0 end-0 p-3 d-flex justify-content-between align-items-center" style={{ zIndex: 10 }}>
+        <button
           onClick={() => navigate('/')}
-          className="btn btn-link text-decoration-none text-secondary d-flex align-items-center mb-4 p-0"
+          className="btn app-btn-outline btn-sm px-3 py-2 d-inline-flex align-items-center gap-2"
         >
-          <i className="bi bi-arrow-left me-2" style={{fontSize: '20px'}} ></i>
-          Back to Home
+          <i className="bi bi-arrow-left"></i>
+          <span>Back to Home</span>
         </button>
+        <ThemeToggle />
+      </div>
 
-        <div className="card border-0 shadow-lg rounded-4 overflow-hidden">
-          <div className="card-body p-5">
+      <div className="container position-relative" style={{ maxWidth: '450px', zIndex: 2 }}>
+        <div className="text-center mb-4">
+          <BrandLogo size="lg" />
+        </div>
+
+        <div className="app-surface overflow-hidden" style={{ borderRadius: '24px' }}>
+          <div className="p-4 p-md-5">
             <div className="text-center mb-4">
-              <div className="d-inline-flex align-items-center justify-content-center bg-success bg-opacity-10 text-success rounded-circle p-3 mb-3">
-                <i className="bi bi-shield-check" style={{fontSize: '32px'}} ></i>
+              <div
+                className="d-inline-flex align-items-center justify-content-center rounded-circle p-3 mb-3"
+                style={{ backgroundColor: 'var(--brand-soft)', color: 'var(--brand-primary)' }}
+              >
+                <i className="bi bi-shield-check" style={{ fontSize: '28px' }}></i>
               </div>
-              <h3 className="fw-bold mb-2">Admin Login</h3>
-              <p className="text-secondary">Manage your organization workforce</p>
+              <h3 className="fw-bold mb-1 text-theme-primary">Admin Login</h3>
+              <p className="text-theme-secondary small mb-0">Manage your organization workforce</p>
             </div>
 
             <form onSubmit={handleLogin}>
               <div className="mb-3">
-                <label className="form-label text-secondary small fw-bold">Email Address</label>
+                <label className="form-label text-theme-secondary small fw-bold">Email Address</label>
                 <div className="position-relative">
-                  <i className="bi bi-envelope position-absolute top-50 translate-middle-y ms-3 text-secondary" style={{fontSize: '20px'}} ></i>
+                  <i className="bi bi-envelope position-absolute top-50 translate-middle-y ms-3 text-theme-muted" style={{ fontSize: '18px', zIndex: 5 }}></i>
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="form-control form-control-lg ps-5"
+                    className="form-control form-control-lg app-input ps-5"
                     placeholder="admin@company.com"
                   />
                 </div>
               </div>
 
               <div className="mb-4">
-                <label className="form-label text-secondary small fw-bold">Password</label>
+                <label className="form-label text-theme-secondary small fw-bold">Password</label>
                 <div className="position-relative">
-                  <i className="bi bi-lock position-absolute top-50 translate-middle-y ms-3 text-secondary" style={{fontSize: '20px'}} ></i>
+                  <i className="bi bi-lock position-absolute top-50 translate-middle-y ms-3 text-theme-muted" style={{ fontSize: '18px', zIndex: 5 }}></i>
                   <input
                     type="password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="form-control form-control-lg ps-5"
+                    className="form-control form-control-lg app-input ps-5"
                     placeholder="••••••••"
                   />
                 </div>
               </div>
 
               {error && (
-                <div className="alert alert-danger py-2 px-3 mb-4 text-center small" role="alert">
+                <div
+                  className="p-3 mb-4 text-center small rounded-3 fw-medium"
+                  style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+                  role="alert"
+                >
                   {error}
                 </div>
               )}
@@ -90,31 +103,35 @@ const AdminLogin = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="btn btn-success btn-lg w-100 mb-3 rounded-3"
+                className="btn app-btn-primary btn-lg w-100"
               >
-                {loading ? <div className="spinner-border spinner-border-sm" role="status"><span className="visually-hidden">Loading...</span></div> : 'Sign In to Dashboard'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  signInAsDemo('admin');
-                  navigate('/admin/dashboard');
-                }}
-                className="btn btn-outline-secondary btn-lg w-100 rounded-3"
-              >
-                Try Demo Login
+                {loading ? (
+                  <div className="spinner-border spinner-border-sm" role="status">
+                    <span className="visually-hidden">Loading...</span>
+                  </div>
+                ) : (
+                  'Sign In to Dashboard'
+                )}
               </button>
             </form>
           </div>
-          
-          <div className="card-footer bg-light border-0 p-4 text-center">
-             <p className="text-secondary small mb-1">
-                Don't have an admin account? <button onClick={() => navigate('/?register=admin')} className="btn btn-link text-success p-0 m-0 text-decoration-none fw-bold shadow-none align-baseline">Register Now</button>
-             </p>
-             <p className="text-muted small mb-0" style={{fontSize: '0.75rem'}}>
-                Secure SSL Encrypted Connection
-             </p>
+
+          <div
+            className="p-4 text-center"
+            style={{ backgroundColor: 'var(--bg-surface-soft)', borderTop: '1px solid var(--border-subtle)' }}
+          >
+            <p className="text-theme-secondary small mb-1">
+              Don&apos;t have an admin account?{' '}
+              <button
+                onClick={() => navigate('/?register=admin#login-section')}
+                className="btn btn-link text-brand p-0 m-0 text-decoration-none fw-bold shadow-none align-baseline"
+              >
+                Register Now
+              </button>
+            </p>
+            <p className="text-theme-muted small mb-0" style={{ fontSize: '0.75rem' }}>
+              Secure SSL Encrypted Connection
+            </p>
           </div>
         </div>
       </div>
@@ -123,7 +140,3 @@ const AdminLogin = () => {
 };
 
 export default AdminLogin;
-
-
-
-

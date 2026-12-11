@@ -1,47 +1,78 @@
-import { NavLink } from 'react-router-dom';
-
+import { NavLink, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import BrandLogo from './BrandLogo';
 
 const Sidebar = () => {
   const { signOut } = useAuth();
 
   const navItems = [
-    { icon: <i className="bi bi-grid-1x2" style={{fontSize: '20px'}} ></i>, label: 'Overview', path: '/admin/dashboard' },
-    { icon: <i className="bi bi-people" style={{fontSize: '20px'}} ></i>, label: 'Employees', path: '/admin/dashboard/employees' },
-    { icon: <i className="bi bi-clock" style={{fontSize: '20px'}} ></i>, label: 'Attendance', path: '/admin/dashboard/attendance' },
-    { icon: <i className="bi bi-gear" style={{fontSize: '20px'}} ></i>, label: 'Settings', path: '/admin/dashboard/settings' },
+    { icon: 'bi-grid-1x2-fill', label: 'Overview', path: '/admin/dashboard' },
+    { icon: 'bi-people-fill', label: 'Employees', path: '/admin/dashboard/employees' },
+    { icon: 'bi-calendar2-check-fill', label: 'Attendance', path: '/admin/dashboard/attendance' },
+    { icon: 'bi-stars', label: 'AI Assistant', path: '/admin/dashboard/assistant' },
+    { icon: 'bi-camera-video-fill', label: 'Meet & Reminders', path: '/admin/dashboard/workspace' },
+    { icon: 'bi-sliders', label: 'Settings', path: '/admin/dashboard/settings' },
   ];
 
   return (
-    <div className="d-flex flex-column align-items-center align-items-sm-start px-3 pt-2 text-white min-vh-100">
-      <a href="/" className="d-flex align-items-center pb-3 mb-md-0 me-md-auto text-white text-decoration-none mt-3">
-        <i className="bi bi-shield-check text-success me-2" style={{fontSize: '28px'}} ></i>
-        <span className="fs-5 d-none d-sm-inline fw-bold">NexWork</span>
-      </a>
-      <p className="text-secondary small d-none d-sm-inline ms-4 mb-4">Admin Panel</p>
-      
-      <ul className="nav nav-pills flex-column mb-sm-auto mb-0 align-items-center align-items-sm-start w-100" id="menu">
+    <div className="app-sidebar d-flex flex-column align-items-center align-items-sm-start px-3 py-4 min-vh-100 h-100">
+      <Link to="/" className="text-decoration-none mb-4 px-1 d-flex align-items-center">
+        <div className="d-none d-sm-block">
+          <BrandLogo size="sm" subtitle="Admin Console" onDark />
+        </div>
+        <div
+          className="d-sm-none d-flex align-items-center justify-content-center rounded-3"
+          style={{
+            width: '36px',
+            height: '36px',
+            background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
+            color: '#FAF6EE',
+          }}
+        >
+          <i className="bi bi-person-bounding-box" style={{ fontSize: '18px' }}></i>
+        </div>
+      </Link>
+
+      <div className="d-none d-sm-block px-2 mb-2 w-100">
+        <span
+          className="text-uppercase fw-bold"
+          style={{ fontSize: '10px', letterSpacing: '0.1em', color: 'rgba(244, 240, 230, 0.45)' }}
+        >
+          Workspace
+        </span>
+      </div>
+
+      <ul className="nav nav-pills flex-column mb-sm-auto mb-0 align-items-center align-items-sm-start w-100 gap-1" id="menu">
         {navItems.map((item) => (
-          <li className="nav-item w-100 mb-2" key={item.path}>
+          <li className="nav-item w-100" key={item.path}>
             <NavLink
               to={item.path}
               end={item.path === '/admin/dashboard'}
-              className={({ isActive }) => `nav-link align-middle px-3 d-flex align-items-center text-white ${isActive ? 'bg-success' : ''}`}
+              className={({ isActive }) =>
+                `nav-link app-sidebar-link d-flex align-items-center justify-content-center justify-content-sm-start gap-3 ${isActive ? 'active' : ''}`
+              }
             >
-              {item.icon}
-              <span className="ms-2 d-none d-sm-inline">{item.label}</span>
+              <i className={`bi ${item.icon}`} style={{ fontSize: '17px' }}></i>
+              <span className="d-none d-sm-inline">{item.label}</span>
             </NavLink>
           </li>
         ))}
       </ul>
-      <hr className="w-100 text-secondary" />
-      <div className="dropdown pb-4 w-100">
+
+      <div className="w-100 pt-3 mt-3" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.1)' }}>
         <button
           onClick={signOut}
-          className="btn btn-outline-danger w-100 d-flex align-items-center justify-content-center justify-content-sm-start px-3"
+          className="btn w-100 d-flex align-items-center justify-content-center justify-content-sm-start gap-2 px-3 py-2 rounded-3"
+          style={{
+            backgroundColor: 'rgba(248, 113, 113, 0.12)',
+            color: '#FCA5A5',
+            border: '1px solid rgba(248, 113, 113, 0.2)',
+            fontWeight: 600,
+            fontSize: '14px',
+          }}
         >
-          <i className="bi bi-box-arrow-right" style={{fontSize: '20px'}} ></i>
-          <span className="ms-2 d-none d-sm-inline">Sign Out</span>
+          <i className="bi bi-box-arrow-right" style={{ fontSize: '17px' }}></i>
+          <span className="d-none d-sm-inline">Sign Out</span>
         </button>
       </div>
     </div>
@@ -49,4 +80,3 @@ const Sidebar = () => {
 };
 
 export default Sidebar;
-
