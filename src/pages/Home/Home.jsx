@@ -841,15 +841,17 @@ const Home = () => {
                 >
                   <div className="text-center mb-4">
                     <div
-                      className="d-inline-flex align-items-center justify-content-center rounded-circle mb-3 shadow-sm"
+                      className="d-inline-flex align-items-center justify-content-center rounded-3 mb-3 p-2"
                       style={{
-                        width: '60px',
-                        height: '60px',
-                        background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
-                        color: '#FAF6EE',
+                        backgroundColor: 'var(--bg-surface-soft)',
+                        border: '1px solid var(--border-subtle)',
                       }}
                     >
-                      <i className="bi bi-person-bounding-box fs-3"></i>
+                      <img
+                        src="/logo.webp"
+                        alt="FAIR AI Logo"
+                        style={{ height: '78px', width: 'auto', objectFit: 'contain' }}
+                      />
                     </div>
                     <h2 className="fw-bold mb-1 text-theme-primary" style={{ fontSize: '1.9rem' }}>
                       {isAdminRegister ? 'Create Admin Account' : 'Sign In to FARAI'}

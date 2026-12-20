@@ -604,7 +604,7 @@ img, video, svg {
 
 .login-hero-section {
   min-height: 100vh;
-  padding: 96px 16px 40px;
+  padding: 108px 16px 40px;
   display: flex;
   flex-direction: column;
   justify-content: center;

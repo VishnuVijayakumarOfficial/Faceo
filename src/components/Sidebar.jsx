@@ -22,15 +22,18 @@ const Sidebar = () => {
           <BrandLogo size="sm" subtitle="Admin Console" onDark />
         </div>
         <div
-          className="d-sm-none d-flex align-items-center justify-content-center rounded-3"
+          className="d-sm-none d-flex align-items-center justify-content-center rounded-3 p-1"
           style={{
-            width: '36px',
-            height: '36px',
-            background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
-            color: '#FAF6EE',
+            width: '40px',
+            height: '40px',
+            backgroundColor: 'rgba(255, 255, 255, 0.94)',
           }}
         >
-          <i className="bi bi-person-bounding-box" style={{ fontSize: '18px' }}></i>
+          <img
+            src="/logo.webp"
+            alt="FAIR AI"
+            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+          />
         </div>
       </Link>
 

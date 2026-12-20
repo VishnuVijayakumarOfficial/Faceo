@@ -66,10 +66,13 @@ const TaskManagement = () => {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user]);
 
   useEffect(() => {
-    loadData();
+    const init = async () => {
+      await loadData();
+    };
+    init();
   }, [loadData]);
 
   const handleAssignTask = async (e) => {
