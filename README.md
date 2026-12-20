@@ -84,7 +84,7 @@ CREATE TABLE attendance (
 
 ---
 
-### 4. `employee_tasks` Table (To-Do Updates & Hybrid RAG)
+### 4. `employee_tasks` Table (Admin Task Assignment, Comments & Hybrid RAG)
 ```sql
 CREATE TABLE employee_tasks (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -94,6 +94,9 @@ CREATE TABLE employee_tasks (
     priority TEXT DEFAULT 'Medium' CHECK (priority IN ('Low', 'Medium', 'High')),
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed')),
     work_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    due_date DATE,
+    assigned_by TEXT DEFAULT 'Admin',
+    completion_comment TEXT,
     started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now(),

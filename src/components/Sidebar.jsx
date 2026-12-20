@@ -8,6 +8,7 @@ const Sidebar = () => {
   const navItems = [
     { icon: 'bi-grid-1x2-fill', label: 'Overview', path: '/admin/dashboard' },
     { icon: 'bi-people-fill', label: 'Employees', path: '/admin/dashboard/employees' },
+    { icon: 'bi-list-check', label: 'Tasks', path: '/admin/dashboard/tasks' },
     { icon: 'bi-calendar2-check-fill', label: 'Attendance', path: '/admin/dashboard/attendance' },
     { icon: 'bi-stars', label: 'AI Assistant', path: '/admin/dashboard/assistant' },
     { icon: 'bi-camera-video-fill', label: 'Meet & Reminders', path: '/admin/dashboard/workspace' },

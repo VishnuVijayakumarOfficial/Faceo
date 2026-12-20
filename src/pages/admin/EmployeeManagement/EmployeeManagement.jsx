@@ -85,10 +85,34 @@ const EmployeeManagement = () => {
 
   const handleAddEmployee = async (e) => {
     e.preventDefault();
+
+    const trimmedData = {
+      ...formData,
+      name: formData.name.trim(),
+      employee_id: formData.employee_id.trim(),
+      email: formData.email.trim(),
+      department: formData.department.trim(),
+      designation: formData.designation.trim(),
+    };
+
+    if (
+      !trimmedData.name ||
+      !trimmedData.employee_id ||
+      !trimmedData.email ||
+      !trimmedData.department ||
+      !trimmedData.designation ||
+      !trimmedData.password ||
+      !trimmedData.attendance_start_time ||
+      !trimmedData.attendance_end_time
+    ) {
+      toast.error('Please fill in all mandatory fields.');
+      return;
+    }
+
     setLoading(true);
 
     if (editingId) {
-      const { error } = await supabase.from('employees').update(formData).eq('id', editingId);
+      const { error } = await supabase.from('employees').update(trimmedData).eq('id', editingId);
 
       if (!error) {
         setIsModalOpen(false);
@@ -101,7 +125,7 @@ const EmployeeManagement = () => {
       }
     } else {
       const payload = {
-        ...formData,
+        ...trimmedData,
         id: crypto.randomUUID(),
         admin_id: user ? user.id : null,
       };
@@ -151,12 +175,16 @@ const EmployeeManagement = () => {
     setLoading(false);
   };
 
+  const departments = Array.from(
+    new Set(employees.map((emp) => emp.department?.trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b));
+
   const filteredEmployees = employees.filter((emp) => {
     const matchesSearch =
       emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       emp.employee_id.toLowerCase().includes(searchTerm.toLowerCase()) ||
       emp.department?.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesDept = deptFilter === 'All' || emp.department === deptFilter;
+    const matchesDept = deptFilter === 'All' || emp.department?.trim() === deptFilter;
     return matchesSearch && matchesDept;
   });
 
@@ -218,10 +246,11 @@ const EmployeeManagement = () => {
                 onChange={(e) => setDeptFilter(e.target.value)}
               >
                 <option value="All">All Departments</option>
-                <option value="IT">IT &amp; Engineering</option>
-                <option value="HR">Human Resources</option>
-                <option value="Sales">Sales &amp; Marketing</option>
-                <option value="Ops">Operations</option>
+                {departments.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -386,7 +415,9 @@ const EmployeeManagement = () => {
             <form onSubmit={handleAddEmployee}>
               <div className="row g-3 mb-3">
                 <div className="col-sm-6">
-                  <label className="form-label small fw-bold text-theme-secondary">Full Name</label>
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    Full Name <span className="text-danger">*</span>
+                  </label>
                   <input
                     required
                     className="form-control app-input py-2"
@@ -396,7 +427,9 @@ const EmployeeManagement = () => {
                   />
                 </div>
                 <div className="col-sm-6">
-                  <label className="form-label small fw-bold text-theme-secondary">Employee ID</label>
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    Employee ID <span className="text-danger">*</span>
+                  </label>
                   <input
                     required
                     className="form-control app-input py-2"
@@ -406,7 +439,9 @@ const EmployeeManagement = () => {
                   />
                 </div>
                 <div className="col-12">
-                  <label className="form-label small fw-bold text-theme-secondary">Work Email</label>
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    Work Email <span className="text-danger">*</span>
+                  </label>
                   <input
                     required
                     type="email"
@@ -417,22 +452,25 @@ const EmployeeManagement = () => {
                   />
                 </div>
                 <div className="col-sm-6">
-                  <label className="form-label small fw-bold text-theme-secondary">Department</label>
-                  <select
-                    className="form-select app-select py-2"
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    Department <span className="text-danger">*</span>
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    className="form-control app-input py-2"
                     value={formData.department}
                     onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                  >
-                    <option value="">Select Department</option>
-                    <option value="IT">IT &amp; Engineering</option>
-                    <option value="HR">Human Resources</option>
-                    <option value="Sales">Sales &amp; Marketing</option>
-                    <option value="Ops">Operations</option>
-                  </select>
+                    placeholder="e.g. IT, HR, Sales"
+                  />
                 </div>
                 <div className="col-sm-6">
-                  <label className="form-label small fw-bold text-theme-secondary">Designation</label>
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    Designation <span className="text-danger">*</span>
+                  </label>
                   <input
+                    required
+                    type="text"
                     className="form-control app-input py-2"
                     value={formData.designation}
                     onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
@@ -440,7 +478,9 @@ const EmployeeManagement = () => {
                   />
                 </div>
                 <div className="col-12">
-                  <label className="form-label small fw-bold text-theme-secondary">Temporary Password</label>
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    Password <span className="text-danger">*</span>
+                  </label>
                   <input
                     required
                     type="password"
@@ -451,8 +491,11 @@ const EmployeeManagement = () => {
                   />
                 </div>
                 <div className="col-sm-6">
-                  <label className="form-label small fw-bold text-theme-secondary">Attendance Start Time</label>
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    Attendance Start Time <span className="text-danger">*</span>
+                  </label>
                   <input
+                    required
                     type="time"
                     className="form-control app-input py-2"
                     value={formData.attendance_start_time}
@@ -460,8 +503,11 @@ const EmployeeManagement = () => {
                   />
                 </div>
                 <div className="col-sm-6">
-                  <label className="form-label small fw-bold text-theme-secondary">Attendance End Time</label>
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    Attendance End Time <span className="text-danger">*</span>
+                  </label>
                   <input
+                    required
                     type="time"
                     className="form-control app-input py-2"
                     value={formData.attendance_end_time}
@@ -471,7 +517,7 @@ const EmployeeManagement = () => {
               </div>
 
               <p className="small text-theme-muted mb-4">
-                * The employee can immediately log in to the portal using this email and password.
+                <span className="text-danger fw-bold">*</span> All marked fields are mandatory. The employee can immediately log in to the portal using this email and password.
               </p>
 
               <div className="d-flex justify-content-end gap-2">

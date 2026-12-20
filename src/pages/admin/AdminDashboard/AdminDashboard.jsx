@@ -4,6 +4,7 @@ import Sidebar from '../../../components/Sidebar';
 import TopBar from '../../../components/TopBar';
 import DashboardOverview from '../DashboardOverview/DashboardOverview';
 import EmployeeManagement from '../EmployeeManagement/EmployeeManagement';
+import TaskManagement from '../TaskManagement/TaskManagement';
 import AttendanceReports from '../AttendanceReports/AttendanceReports';
 import AdminRagChat from '../../../components/AdminRagChat';
 import WorkspaceCollabPanel from '../../../components/WorkspaceCollabPanel';
@@ -25,8 +26,8 @@ const AdminSettingsPanel = () => {
             </p>
             <div className="row g-3">
               {[
-                { id: 'light', label: 'Warm Ivory & Forest', desc: 'High-contrast daylight workspace', icon: 'bi-sun-fill' },
-                { id: 'dark', label: 'Obsidian Forest', desc: 'Low-glare emerald dark mode', icon: 'bi-moon-stars-fill' },
+                { id: 'light', label: 'Aqua Splash Light', desc: 'Crisp PANTONE 14-4812 daylight workspace', icon: 'bi-sun-fill' },
+                { id: 'dark', label: 'Deep Lagoon Dark', desc: 'Low-glare Aqua Splash dark mode', icon: 'bi-moon-stars-fill' },
               ].map((opt) => {
                 const active = theme === opt.id;
                 return (
@@ -104,6 +105,7 @@ const AdminDashboard = () => {
     const path = location.pathname;
     if (path === '/admin/dashboard') return 'Dashboard Overview';
     if (path === '/admin/dashboard/employees') return 'Employee Management';
+    if (path === '/admin/dashboard/tasks') return 'Task Assignment';
     if (path === '/admin/dashboard/attendance') return 'Attendance Reports';
     if (path === '/admin/dashboard/assistant') return 'Workforce AI Assistant';
     if (path === '/admin/dashboard/workspace') return 'Video Calls & Reminders';
@@ -123,6 +125,7 @@ const AdminDashboard = () => {
             <Routes>
               <Route index element={<DashboardOverview />} />
               <Route path="employees" element={<EmployeeManagement />} />
+              <Route path="tasks" element={<TaskManagement />} />
               <Route path="attendance" element={<AttendanceReports />} />
               <Route path="assistant" element={<AdminAssistantPage />} />
               <Route path="workspace" element={<WorkspaceCollabPanel role="admin" />} />

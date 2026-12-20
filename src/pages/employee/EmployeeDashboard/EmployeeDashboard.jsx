@@ -7,9 +7,8 @@ import EmployeeLayout from '../../../components/EmployeeLayout';
 import WorkspaceCollabPanel from '../../../components/WorkspaceCollabPanel';
 import {
   fetchEmployeeTasks,
-  createEmployeeTask,
   updateEmployeeTaskStatus,
-  deleteEmployeeTask,
+  completeEmployeeTaskWithComment,
 } from '../../../utils/taskService';
 
 const formatTaskTime = (iso) => {
@@ -17,6 +16,31 @@ const formatTaskTime = (iso) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
+const formatTaskDateTime = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const getCurrentDateValue = () => {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+const getCurrentTimeValue = () => {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 const formatShiftWindow = (start, end) => {
@@ -37,9 +61,8 @@ const EmployeeDashboard = () => {
   const [tasks, setTasks] = useState([]);
   const [tasksLocalFallback, setTasksLocalFallback] = useState(false);
   const [taskFilter, setTaskFilter] = useState('All');
-  const [taskTitle, setTaskTitle] = useState('');
-  const [taskDesc, setTaskDesc] = useState('');
-  const [taskPriority, setTaskPriority] = useState('Medium');
+  const [closingTask, setClosingTask] = useState(null);
+  const [completionComment, setCompletionComment] = useState('');
   const [savingTask, setSavingTask] = useState(false);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => new Date());
@@ -97,25 +120,36 @@ const EmployeeDashboard = () => {
     }
   };
 
-  const handleAddTask = async (e) => {
+  const handleOpenCloseModal = (task) => {
+    setClosingTask(task);
+    setCompletionComment(task.completion_comment || '');
+  };
+
+  const handleCloseTaskWithComment = async (e) => {
     e.preventDefault();
-    if (!taskTitle.trim()) return;
+    if (!closingTask) return;
+    if (!completionComment.trim()) {
+      toast.error('Please enter a completion comment before closing the task.');
+      return;
+    }
+
+    // Always record the exact server/submission timestamp so employees cannot alter it
+    const completedAtIso = new Date().toISOString();
+
     setSavingTask(true);
     try {
-      const { task, usingLocalFallback } = await createEmployeeTask({
-        employeeId: user.id,
-        title: taskTitle,
-        description: taskDesc,
-        priority: taskPriority,
+      const { task: updated, usingLocalFallback } = await completeEmployeeTaskWithComment({
+        task: closingTask,
+        comment: completionComment.trim(),
+        completedAt: completedAtIso,
       });
-      setTasks((prev) => [task, ...prev]);
+      setTasks((prev) => prev.map((t) => (t.id === closingTask.id ? updated : t)));
       setTasksLocalFallback(usingLocalFallback);
-      setTaskTitle('');
-      setTaskDesc('');
-      setTaskPriority('Medium');
-      toast.success('Task added to your to-do list');
+      setClosingTask(null);
+      setCompletionComment('');
+      toast.success('Task closed with comment & closing time! Listed in My Reports.');
     } catch (err) {
-      toast.error(err.message || 'Could not add task');
+      toast.error(err.message || 'Failed to close task');
     } finally {
       setSavingTask(false);
     }
@@ -126,33 +160,16 @@ const EmployeeDashboard = () => {
       const { task: updated, usingLocalFallback } = await updateEmployeeTaskStatus({
         task,
         nextStatus,
-        employeeId: user.id,
       });
       setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
       setTasksLocalFallback(usingLocalFallback);
       toast.success(
-        nextStatus === 'completed'
-          ? 'Task marked completed!'
-          : nextStatus === 'in_progress'
+        nextStatus === 'in_progress'
           ? 'Task marked as Working On'
           : 'Task moved to To Do'
       );
     } catch (err) {
       toast.error(err.message || 'Failed to update task');
-    }
-  };
-
-  const handleDeleteTask = async (taskId) => {
-    try {
-      const { usingLocalFallback } = await deleteEmployeeTask({
-        taskId,
-        employeeId: user.id,
-      });
-      setTasks((prev) => prev.filter((t) => t.id !== taskId));
-      setTasksLocalFallback(usingLocalFallback);
-      toast.success('Task removed');
-    } catch (err) {
-      toast.error(err.message || 'Failed to delete task');
     }
   };
 
@@ -536,17 +553,17 @@ const EmployeeDashboard = () => {
               </div>
             )}
 
-            {/* SECTION 2: MY TASKS */}
+            {/* SECTION 2: MY TASKS (Admin-Assigned Only — Comment & Close) */}
             {activeSection === 'tasks' && (
               <div className="app-surface p-4 p-md-5">
                 <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
                   <div>
-                    <div className="d-flex align-items-center gap-2 mb-1">
-                      <h4 className="fw-bold mb-0 text-theme-primary">My Work Tasks &amp; To-Do Updates</h4>
-                      <span className="badge rounded-pill app-badge-brand">Synced with Manager AI</span>
+                    <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                      <h4 className="fw-bold mb-0 text-theme-primary">My Assigned Tasks</h4>
+                      <span className="badge rounded-pill app-badge-brand">Assigned by Admin</span>
                     </div>
                     <p className="text-theme-secondary small mb-0">
-                      Log what you are working on and mark tasks completed with automatic timestamps.
+                      Only your admin can create tasks. Add your completion comment and close a task to record it in My Reports.
                     </p>
                   </div>
 
@@ -554,7 +571,13 @@ const EmployeeDashboard = () => {
                     <div className="small fw-bold text-theme-primary">
                       {completedTaskCount}/{tasks.length} Completed ({taskCompletionPct}%)
                     </div>
-                    <div className="small text-theme-muted">{inProgressTaskCount} actively working</div>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/employee/reports?tab=tasks')}
+                      className="btn btn-link text-brand text-decoration-none p-0 small fw-semibold"
+                    >
+                      View completed tasks in My Reports &rarr;
+                    </button>
                   </div>
                 </div>
 
@@ -564,7 +587,7 @@ const EmployeeDashboard = () => {
                     style={{
                       width: `${taskCompletionPct}%`,
                       height: '100%',
-                      background: 'linear-gradient(90deg, var(--brand-primary), var(--brand-accent))',
+                      background: 'linear-gradient(90deg, var(--brand-aqua), var(--brand-primary))',
                       transition: 'width 0.35s ease',
                     }}
                   />
@@ -581,53 +604,6 @@ const EmployeeDashboard = () => {
                     </span>
                   </div>
                 )}
-
-                {/* Add New Task Form */}
-                <form onSubmit={handleAddTask} className="app-surface-soft p-3 mb-4">
-                  <div className="row g-2 align-items-center">
-                    <div className="col-md-5">
-                      <input
-                        type="text"
-                        required
-                        value={taskTitle}
-                        onChange={(e) => setTaskTitle(e.target.value)}
-                        placeholder="Task title (e.g., Fix login validation)"
-                        className="form-control app-input py-2"
-                      />
-                    </div>
-                    <div className="col-md-4">
-                      <input
-                        type="text"
-                        value={taskDesc}
-                        onChange={(e) => setTaskDesc(e.target.value)}
-                        placeholder="Short notes (optional)"
-                        className="form-control app-input py-2"
-                      />
-                    </div>
-                    <div className="col-6 col-md-1">
-                      <select
-                        value={taskPriority}
-                        onChange={(e) => setTaskPriority(e.target.value)}
-                        className="form-select app-select py-2"
-                        title="Priority"
-                      >
-                        <option value="Low">Low</option>
-                        <option value="Medium">Med</option>
-                        <option value="High">High</option>
-                      </select>
-                    </div>
-                    <div className="col-6 col-md-2">
-                      <button
-                        type="submit"
-                        disabled={savingTask}
-                        className="btn app-btn-primary w-100 py-2 d-inline-flex align-items-center justify-content-center gap-1"
-                      >
-                        <i className="bi bi-plus-lg"></i>
-                        <span>Add Task</span>
-                      </button>
-                    </div>
-                  </div>
-                </form>
 
                 {/* Filter Tabs */}
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -649,9 +625,9 @@ const EmployeeDashboard = () => {
                 {/* Task List */}
                 <div className="d-flex flex-column gap-3">
                   {filteredTasks.length === 0 ? (
-                    <div className="text-center py-4 text-theme-muted small">
-                      <i className="bi bi-list-check fs-2 d-block mb-2 opacity-50"></i>
-                      No tasks in this view. Add a task above to track your work progress.
+                    <div className="app-surface-soft text-center py-5 px-3 text-theme-muted small">
+                      <i className="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i>
+                      No tasks assigned in this view yet. Tasks created by your Admin will appear here.
                     </div>
                   ) : (
                     filteredTasks.map((task) => {
@@ -661,14 +637,14 @@ const EmployeeDashboard = () => {
                       return (
                         <div
                           key={task.id}
-                          className="app-surface-soft p-3 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3"
+                          className="app-surface-soft p-3 p-md-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3"
                         >
                           <div className="d-flex align-items-start gap-3">
                             <div
                               className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-1"
                               style={{
-                                width: '36px',
-                                height: '36px',
+                                width: '38px',
+                                height: '38px',
                                 backgroundColor: isDone
                                   ? 'var(--brand-accent-soft)'
                                   : isWorking
@@ -707,13 +683,34 @@ const EmployeeDashboard = () => {
                                 >
                                   {task.priority || 'Medium'}
                                 </span>
+                                <span className="badge rounded-pill app-badge-brand" style={{ fontSize: '10px' }}>
+                                  By {task.assigned_by || 'Admin'}
+                                </span>
                               </div>
 
                               {task.description && (
-                                <p className="small text-theme-secondary mb-1">{task.description}</p>
+                                <p className="small text-theme-secondary mb-2">{task.description}</p>
+                              )}
+
+                              {task.completion_comment && (
+                                <div
+                                  className="p-2 px-3 rounded-3 small mb-2 text-theme-primary"
+                                  style={{
+                                    backgroundColor: 'var(--brand-soft)',
+                                    border: '1px solid var(--border-subtle)',
+                                  }}
+                                >
+                                  <i className="bi bi-chat-quote-fill text-brand me-2"></i>
+                                  <span className="fw-semibold">Completion Comment:</span> {task.completion_comment}
+                                </div>
                               )}
 
                               <div className="d-flex flex-wrap gap-3 small text-theme-muted" style={{ fontSize: '11.5px' }}>
+                                {task.due_date && (
+                                  <span>
+                                    <i className="bi bi-calendar-event me-1"></i>Due {task.due_date}
+                                  </span>
+                                )}
                                 {task.started_at && (
                                   <span>
                                     <i className="bi bi-play-fill text-brand"></i> Started at {formatTaskTime(task.started_at)}
@@ -721,65 +718,149 @@ const EmployeeDashboard = () => {
                                 )}
                                 {task.completed_at && (
                                   <span className="text-accent fw-semibold">
-                                    <i className="bi bi-check2-all"></i> Completed at {formatTaskTime(task.completed_at)}
+                                    <i className="bi bi-check2-all"></i> Closed on {formatTaskDateTime(task.completed_at)}
                                   </span>
                                 )}
                                 {!task.started_at && !task.completed_at && (
-                                  <span>Added {formatTaskTime(task.created_at)} • Waiting to start</span>
+                                  <span>Assigned {formatTaskTime(task.created_at)} • Waiting to start</span>
                                 )}
                               </div>
                             </div>
                           </div>
 
-                          <div className="d-flex flex-wrap align-items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleStatusChange(task, 'pending')}
-                              className={`btn btn-sm px-3 py-1 rounded-pill ${
-                                task.status === 'pending' ? 'app-btn-primary' : 'app-btn-outline'
-                              }`}
-                              style={{ fontSize: '12px' }}
-                            >
-                              To Do
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleStatusChange(task, 'in_progress')}
-                              className={`btn btn-sm px-3 py-1 rounded-pill ${
-                                task.status === 'in_progress' ? 'app-btn-primary' : 'app-btn-outline'
-                              }`}
-                              style={{ fontSize: '12px' }}
-                            >
-                              Working On
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleStatusChange(task, 'completed')}
-                              className={`btn btn-sm px-3 py-1 rounded-pill ${
-                                task.status === 'completed' ? 'app-btn-primary' : 'app-btn-outline'
-                              }`}
-                              style={{ fontSize: '12px' }}
-                            >
-                              Completed
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteTask(task.id)}
-                              title="Delete task"
-                              className="btn btn-sm px-2 py-1 rounded-pill"
-                              style={{
-                                backgroundColor: 'var(--danger-soft)',
-                                color: 'var(--danger)',
-                                border: 'none',
-                              }}
-                            >
-                              <i className="bi bi-trash"></i>
-                            </button>
+                          <div className="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                            {!isDone ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStatusChange(task, isWorking ? 'pending' : 'in_progress')}
+                                  className={`btn btn-sm px-3 py-2 rounded-pill ${
+                                    isWorking ? 'app-btn-soft' : 'app-btn-outline'
+                                  }`}
+                                  style={{ fontSize: '12px' }}
+                                >
+                                  {isWorking ? 'Working On' : 'Start Task'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenCloseModal(task)}
+                                  className="btn app-btn-primary btn-sm px-3 py-2 rounded-pill d-inline-flex align-items-center gap-1"
+                                  style={{ fontSize: '12px' }}
+                                >
+                                  <i className="bi bi-chat-square-check"></i>
+                                  <span>Comment &amp; Close</span>
+                                </button>
+                              </>
+                            ) : (
+                              <span className="badge rounded-pill app-badge-success px-3 py-2 d-inline-flex align-items-center gap-1">
+                                <i className="bi bi-check2-all"></i>
+                                <span>Closed &amp; Reported</span>
+                              </span>
+                            )}
                           </div>
                         </div>
                       );
                     })
                   )}
+                </div>
+              </div>
+            )}
+
+            {/* Comment & Close Task Modal */}
+            {closingTask && (
+              <div className="app-modal-backdrop">
+                <div className="app-surface w-100 p-4 p-md-5" style={{ maxWidth: '500px' }}>
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                      <h5 className="fw-bold mb-1 text-theme-primary">Comment &amp; Close Task</h5>
+                      <p className="small text-theme-muted mb-0">
+                        This task will move to your completed tasks in <strong>My Reports</strong>.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClosingTask(null);
+                        setCompletionComment('');
+                      }}
+                      className="btn app-btn-outline btn-sm rounded-circle"
+                      style={{ width: '34px', height: '34px' }}
+                    >
+                      <i className="bi bi-x-lg"></i>
+                    </button>
+                  </div>
+
+                  <div className="app-surface-soft p-3 mb-3">
+                    <div className="fw-bold text-theme-primary small">{closingTask.title}</div>
+                    {closingTask.description && (
+                      <div className="small text-theme-secondary mt-1">{closingTask.description}</div>
+                    )}
+                  </div>
+
+                  <form onSubmit={handleCloseTaskWithComment}>
+                    <div className="row g-3 mb-3">
+                      <div className="col-sm-6">
+                        <label className="form-label small fw-bold text-theme-secondary">
+                          Closing Date <i className="bi bi-lock-fill ms-1 text-theme-muted" style={{ fontSize: '11px' }}></i>
+                        </label>
+                        <input
+                          type="date"
+                          readOnly
+                          disabled
+                          value={getCurrentDateValue()}
+                          className="form-control app-input py-2"
+                          style={{ cursor: 'not-allowed', opacity: 0.85 }}
+                        />
+                      </div>
+                      <div className="col-sm-6">
+                        <label className="form-label small fw-bold text-theme-secondary">
+                          Closing Time <i className="bi bi-lock-fill ms-1 text-theme-muted" style={{ fontSize: '11px' }}></i>
+                        </label>
+                        <input
+                          type="time"
+                          readOnly
+                          disabled
+                          value={getCurrentTimeValue()}
+                          className="form-control app-input py-2"
+                          style={{ cursor: 'not-allowed', opacity: 0.85 }}
+                        />
+                      </div>
+                      <div className="col-12 mt-1">
+                        <small className="text-theme-muted d-inline-flex align-items-center gap-1" style={{ fontSize: '11.5px' }}>
+                          <i className="bi bi-shield-lock text-brand"></i>
+                          <span>Submission date and time are auto-recorded and cannot be edited.</span>
+                        </small>
+                      </div>
+                    </div>
+                    <div className="mb-4">
+                      <label className="form-label small fw-bold text-theme-secondary">
+                        Completion Comment <span className="text-danger">*</span>
+                      </label>
+                      <textarea
+                        required
+                        rows="4"
+                        value={completionComment}
+                        onChange={(e) => setCompletionComment(e.target.value)}
+                        className="form-control app-input py-2"
+                        placeholder="Describe what you completed or share final remarks for your admin..."
+                      />
+                    </div>
+                    <div className="d-flex justify-content-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClosingTask(null);
+                          setCompletionComment('');
+                        }}
+                        className="btn app-btn-outline px-4 py-2"
+                      >
+                        Cancel
+                      </button>
+                      <button type="submit" disabled={savingTask} className="btn app-btn-primary px-4 py-2">
+                        {savingTask ? 'Closing...' : 'Submit Comment & Close'}
+                      </button>
+                    </div>
+                  </form>
                 </div>
               </div>
             )}

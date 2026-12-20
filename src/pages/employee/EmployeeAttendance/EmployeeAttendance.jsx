@@ -13,6 +13,9 @@ const EmployeeAttendance = () => {
   const mode = searchParams.get('mode') || 'auto';
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [modelsError, setModelsError] = useState(false);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraError, setCameraError] = useState(null);
   const [employeeInfo, setEmployeeInfo] = useState(null);
   const [loadingData, setLoadingData] = useState(true);
 
@@ -27,21 +30,49 @@ const EmployeeAttendance = () => {
   const [attendError, setAttendError] = useState(null);
   const [alreadyMarked, setAlreadyMarked] = useState(false);
 
-  const startVideo = () => {
-    navigator.mediaDevices
-      .getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } })
-      .then((stream) => {
-        if (videoRef.current) videoRef.current.srcObject = stream;
-      })
-      .catch(() => {
-        setRegisterError('Camera access denied. Please allow camera permissions and refresh.');
+  const startVideo = async () => {
+    if (videoRef.current?.srcObject) {
+      setCameraActive(true);
+      setCameraError(null);
+      return true;
+    }
+
+    setCameraStarting(true);
+    setCameraError(null);
+    setRegisterError(null);
+    setAttendError(null);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480, facingMode: 'user' },
       });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await new Promise((resolve) => {
+          const video = videoRef.current;
+          if (!video) return resolve();
+          if (video.readyState >= 2) return resolve();
+          video.onloadeddata = () => resolve();
+        });
+      }
+      setCameraActive(true);
+      return true;
+    } catch {
+      const msg = 'Camera access denied. Please allow camera permissions and try again.';
+      setCameraError(msg);
+      setCameraActive(false);
+      return false;
+    } finally {
+      setCameraStarting(false);
+    }
   };
 
   const stopVideo = () => {
     if (videoRef.current?.srcObject) {
       videoRef.current.srcObject.getTracks().forEach((t) => t.stop());
+      videoRef.current.srcObject = null;
     }
+    setCameraActive(false);
   };
 
   useEffect(() => {
@@ -76,7 +107,6 @@ const EmployeeAttendance = () => {
       const loaded = await loadModels();
       setModelsLoaded(loaded);
       setModelsError(!loaded);
-      if (loaded) startVideo();
     };
 
     init();
@@ -108,13 +138,31 @@ const EmployeeAttendance = () => {
   };
 
   const handleRegisterFace = async () => {
-    if (!videoRef.current || !modelsLoaded) return;
-    setRegistering(true);
+    if (!modelsLoaded) return;
     setRegisterError(null);
+
+    // Open camera only when user clicks the button
+    if (!cameraActive) {
+      await startVideo();
+      return;
+    }
+
+    if (!videoRef.current) return;
+    setRegistering(true);
 
     try {
       const descriptor = await getFaceDescriptor(videoRef.current);
       if (!descriptor) throw new Error('No face detected. Look directly at the camera and try again.');
+
+      // If a face is already registered, verify it matches before allowing re-registration
+      if (Array.isArray(employeeInfo?.face_descriptor) && employeeInfo.face_descriptor.length > 0) {
+        const matchesExisting = compareFaces(descriptor, employeeInfo.face_descriptor);
+        if (!matchesExisting) {
+          throw new Error(
+            'Face does not match the registered face on this account. You cannot replace a registered face with a different person.'
+          );
+        }
+      }
 
       const srcCanvas = document.createElement('canvas');
       srcCanvas.width = videoRef.current.videoWidth || 640;
@@ -151,6 +199,7 @@ const EmployeeAttendance = () => {
         face_image: faceImage,
       }));
       setRegisterSuccess(true);
+      stopVideo();
     } catch (err) {
       setRegisterError(err.message);
     } finally {
@@ -159,22 +208,40 @@ const EmployeeAttendance = () => {
   };
 
   const handleMarkAttendance = async () => {
-    if (!videoRef.current || !modelsLoaded || !employeeInfo) return;
-    setVerifying(true);
+    if (!modelsLoaded || !employeeInfo) return;
     setAttendError(null);
 
-    try {
-      if (!isWithinTimeRange()) {
-        throw new Error(
-          `Attendance window is ${employeeInfo.attendance_start_time} – ${employeeInfo.attendance_end_time}. You are outside this window.`
-        );
-      }
+    if (!Array.isArray(employeeInfo.face_descriptor) || employeeInfo.face_descriptor.length === 0) {
+      setAttendError('No registered face found. Please register your face first.');
+      return;
+    }
 
+    if (!isWithinTimeRange()) {
+      setAttendError(
+        `Attendance window is ${employeeInfo.attendance_start_time} – ${employeeInfo.attendance_end_time}. You are outside this window.`
+      );
+      return;
+    }
+
+    // Open camera only when user clicks the button
+    if (!cameraActive) {
+      await startVideo();
+      return;
+    }
+
+    if (!videoRef.current) return;
+    setVerifying(true);
+
+    try {
       const currentDescriptor = await getFaceDescriptor(videoRef.current);
       if (!currentDescriptor) throw new Error('Face not detected. Please look directly at the camera.');
 
       const isMatch = compareFaces(currentDescriptor, employeeInfo.face_descriptor);
-      if (!isMatch) throw new Error('Face does not match your registered face. Please try again.');
+      if (!isMatch) {
+        throw new Error(
+          'Face does not match your registered face. Attendance can only be marked with your verified registered face.'
+        );
+      }
 
       const { error: insertError } = await supabase.from('attendance').insert([
         {
@@ -192,6 +259,7 @@ const EmployeeAttendance = () => {
 
       setAttendSuccess(true);
       setAlreadyMarked(true);
+      stopVideo();
       setTimeout(() => navigate('/employee/dashboard'), 2500);
     } catch (err) {
       setAttendError(err.message);
@@ -302,20 +370,34 @@ const EmployeeAttendance = () => {
                   </div>
                   <div>
                     <p className="fw-bold mb-0 text-theme-primary">Live Camera</p>
-                    <p className="small text-theme-muted mb-0">Keep your face centered inside the frame</p>
+                    <p className="small text-theme-muted mb-0">
+                      {cameraActive ? 'Keep your face centered inside the frame' : 'Camera opens only when you click the action button'}
+                    </p>
                   </div>
                 </div>
-                <span className="badge rounded-pill app-badge-success d-inline-flex align-items-center gap-2 px-3 py-2">
-                  <span className="live-dot"></span>
-                  <span>LIVE</span>
-                </span>
+                <div className="d-flex align-items-center gap-2">
+                  {cameraActive && (
+                    <button
+                      type="button"
+                      onClick={stopVideo}
+                      className="btn app-btn-outline btn-sm px-2 py-1"
+                      style={{ fontSize: '12px' }}
+                    >
+                      Stop
+                    </button>
+                  )}
+                  <span className={`badge rounded-pill d-inline-flex align-items-center gap-2 px-3 py-2 ${cameraActive ? 'app-badge-success' : 'app-badge-brand'}`}>
+                    {cameraActive && <span className="live-dot"></span>}
+                    <span>{cameraActive ? 'LIVE' : 'STANDBY'}</span>
+                  </span>
+                </div>
               </div>
 
               <div
                 className="scan-container rounded-4 position-relative"
-                style={{ height: '380px', backgroundColor: '#0B1410', border: '2px solid var(--border-strong)' }}
+                style={{ height: '380px', backgroundColor: '#08181A', border: '2px solid var(--border-strong)' }}
               >
-                <div className="scan-line"></div>
+                {cameraActive && <div className="scan-line"></div>}
                 <div className="reticle-corner reticle-tl"></div>
                 <div className="reticle-corner reticle-tr"></div>
                 <div className="reticle-corner reticle-bl"></div>
@@ -323,10 +405,40 @@ const EmployeeAttendance = () => {
 
                 <video ref={videoRef} autoPlay muted playsInline className="w-100 h-100 object-fit-cover" />
 
+                {!cameraActive && modelsLoaded && !registerSuccess && !attendSuccess && (
+                  <div
+                    className="position-absolute inset-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-2 px-4 text-center"
+                    style={{ top: 0, left: 0, backgroundColor: 'rgba(15, 61, 67, 0.90)', zIndex: 8 }}
+                  >
+                    <div
+                      className="rounded-circle d-flex align-items-center justify-content-center mb-1"
+                      style={{ width: '64px', height: '64px', backgroundColor: 'rgba(133, 206, 209, 0.18)', color: '#85CED1' }}
+                    >
+                      <i className="bi bi-camera-video fs-2"></i>
+                    </div>
+                    <div className="text-white fw-semibold">Camera is Ready</div>
+                    <p className="small mb-0" style={{ color: 'rgba(255,255,255,0.72)', maxWidth: '280px' }}>
+                      Click <strong>{activeMode === 'register' ? (faceRegistered ? 'Re-Register Face' : 'Register My Face') : 'Verify & Mark Present'}</strong> to start the camera.
+                    </p>
+                  </div>
+                )}
+
+                {cameraStarting && (
+                  <div
+                    className="position-absolute inset-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-3"
+                    style={{ top: 0, left: 0, backgroundColor: 'rgba(8, 24, 26, 0.88)', zIndex: 10 }}
+                  >
+                    <div className="spinner-border text-light" role="status">
+                      <span className="visually-hidden">Starting camera...</span>
+                    </div>
+                    <span className="text-white small fw-semibold">Requesting Camera Access...</span>
+                  </div>
+                )}
+
                 {!modelsLoaded && (
                   <div
                     className="position-absolute inset-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-3"
-                    style={{ top: 0, left: 0, backgroundColor: 'rgba(11, 20, 16, 0.85)', zIndex: 10 }}
+                    style={{ top: 0, left: 0, backgroundColor: 'rgba(8, 24, 26, 0.85)', zIndex: 10 }}
                   >
                     <div className="spinner-border text-light" role="status">
                       <span className="visually-hidden">Loading...</span>
@@ -355,6 +467,13 @@ const EmployeeAttendance = () => {
                   </div>
                 )}
               </div>
+
+              {cameraError && (
+                <div className="p-3 mt-3 rounded-3 small d-flex align-items-center gap-2" style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                  <i className="bi bi-exclamation-circle"></i>
+                  <span>{cameraError}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -435,30 +554,42 @@ const EmployeeAttendance = () => {
 
                 <button
                   onClick={handleRegisterFace}
-                  disabled={!modelsLoaded || registering || registerSuccess}
+                  disabled={!modelsLoaded || cameraStarting || registering || registerSuccess}
                   className="btn app-btn-primary w-100 py-3 d-flex align-items-center justify-content-center gap-2"
                 >
-                  {registering ? (
+                  {cameraStarting ? (
+                    <>
+                      <div className="spinner-border spinner-border-sm" role="status">
+                        <span className="visually-hidden">Starting camera...</span>
+                      </div>
+                      <span>Opening Camera...</span>
+                    </>
+                  ) : registering ? (
                     <>
                       <div className="spinner-border spinner-border-sm" role="status">
                         <span className="visually-hidden">Loading...</span>
                       </div>
-                      <span>Scanning Face...</span>
+                      <span>{faceRegistered ? 'Verifying & Updating Face...' : 'Scanning Face...'}</span>
                     </>
                   ) : registerSuccess ? (
                     <>
                       <i className="bi bi-check-circle-fill"></i>
                       <span>Registered Successfully!</span>
                     </>
+                  ) : cameraActive ? (
+                    <>
+                      <i className="bi bi-camera-fill"></i>
+                      <span>{faceRegistered ? 'Verify & Update Registered Face' : 'Capture & Register My Face'}</span>
+                    </>
                   ) : faceRegistered ? (
                     <>
                       <i className="bi bi-arrow-clockwise"></i>
-                      <span>Re-Register Face</span>
+                      <span>Open Camera to Re-Register Face</span>
                     </>
                   ) : (
                     <>
                       <i className="bi bi-camera"></i>
-                      <span>Register My Face</span>
+                      <span>Open Camera to Register Face</span>
                     </>
                   )}
                 </button>
@@ -500,6 +631,33 @@ const EmployeeAttendance = () => {
                   <i className={`bi ${faceRegistered ? 'bi-unlock text-accent' : 'bi-lock text-theme-muted'} fs-5`}></i>
                 </div>
 
+                {/* Registered Face Reference */}
+                <div className="app-surface-soft p-3 d-flex align-items-center gap-3 mb-3">
+                  {employeeInfo?.face_image ? (
+                    <img
+                      src={employeeInfo.face_image}
+                      alt="Registered Face"
+                      className="rounded-circle object-fit-cover"
+                      style={{ width: '48px', height: '48px', border: '2px solid var(--brand-aqua)' }}
+                    />
+                  ) : (
+                    <div
+                      className="rounded-circle d-flex align-items-center justify-content-center fw-bold"
+                      style={{ width: '48px', height: '48px', backgroundColor: 'var(--brand-soft)', color: 'var(--brand-primary)' }}
+                    >
+                      {initials}
+                    </div>
+                  )}
+                  <div>
+                    <div className="fw-semibold text-theme-primary">{employeeInfo?.name || 'Employee'}</div>
+                    <div className={`small ${faceRegistered ? 'text-accent' : 'text-theme-muted'}`}>
+                      {faceRegistered
+                        ? 'Registered face will be verified before marking attendance'
+                        : 'No registered face yet — register first'}
+                    </div>
+                  </div>
+                </div>
+
                 {alreadyMarked && !attendSuccess && (
                   <div className="p-3 mb-3 rounded-3 d-flex align-items-center gap-3" style={{ backgroundColor: 'var(--brand-accent-soft)', color: 'var(--brand-accent)' }}>
                     <i className="bi bi-check-circle-fill fs-5"></i>
@@ -527,15 +685,22 @@ const EmployeeAttendance = () => {
 
                 <button
                   onClick={handleMarkAttendance}
-                  disabled={!faceRegistered || !modelsLoaded || verifying || attendSuccess || alreadyMarked || !withinWindow}
+                  disabled={!faceRegistered || !modelsLoaded || cameraStarting || verifying || attendSuccess || alreadyMarked || !withinWindow}
                   className="btn app-btn-primary w-100 py-3 d-flex align-items-center justify-content-center gap-2"
                 >
-                  {verifying ? (
+                  {cameraStarting ? (
+                    <>
+                      <div className="spinner-border spinner-border-sm" role="status">
+                        <span className="visually-hidden">Starting camera...</span>
+                      </div>
+                      <span>Opening Camera...</span>
+                    </>
+                  ) : verifying ? (
                     <>
                       <div className="spinner-border spinner-border-sm" role="status">
                         <span className="visually-hidden">Loading...</span>
                       </div>
-                      <span>Verifying Face...</span>
+                      <span>Checking Registered Face...</span>
                     </>
                   ) : attendSuccess || alreadyMarked ? (
                     <>
@@ -552,10 +717,15 @@ const EmployeeAttendance = () => {
                       <i className="bi bi-clock"></i>
                       <span>Outside Attendance Window</span>
                     </>
-                  ) : (
+                  ) : cameraActive ? (
                     <>
                       <i className="bi bi-person-check-fill"></i>
-                      <span>Verify &amp; Mark Present</span>
+                      <span>Verify Face &amp; Mark Present</span>
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-camera-video-fill"></i>
+                      <span>Open Camera &amp; Mark Attendance</span>
                     </>
                   )}
                 </button>

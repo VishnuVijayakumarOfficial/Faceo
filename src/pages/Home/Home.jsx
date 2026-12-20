@@ -17,6 +17,7 @@ const Home = () => {
   const { signInManually } = useAuth();
 
   const homeRef = useRef(null);
+  const progressBarRef = useRef(null);
   const heroVisualRef = useRef(null);
   const ecosystemRef = useRef(null);
   const lapRef = useRef(null);
@@ -25,14 +26,55 @@ const Home = () => {
 
   useGSAP(
     () => {
+      // 1. Top GSAP scroll progress bar
+      if (progressBarRef.current) {
+        gsap.fromTo(
+          progressBarRef.current,
+          { scaleX: 0 },
+          {
+            scaleX: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: homeRef.current,
+              start: 'top top',
+              end: 'bottom bottom',
+              scrub: 0.25,
+            },
+          }
+        );
+      }
+
+      // 2. Hero entrance + subtle scroll parallax
       if (heroVisualRef.current) {
         gsap.fromTo(
           heroVisualRef.current,
           { y: 28, opacity: 0, scale: 0.96 },
           { y: 0, opacity: 1, scale: 1, duration: 0.9, ease: 'power3.out' }
         );
+
+        gsap.to(heroVisualRef.current, {
+          y: -36,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: '#hero',
+            start: 'top top',
+            end: 'bottom top',
+            scrub: 1,
+          },
+        });
       }
 
+      // 3. Staggered reveal for hero metrics
+      gsap.from('.gsap-metric', {
+        y: 18,
+        opacity: 0,
+        duration: 0.55,
+        stagger: 0.08,
+        ease: 'power2.out',
+        clearProps: 'transform',
+      });
+
+      // 4. Ecosystem cross-device scrubbed timeline
       if (ecosystemRef.current && lapRef.current && tabRef.current && phoneRef.current) {
         const tl = gsap.timeline({
           scrollTrigger: {
@@ -61,6 +103,51 @@ const Home = () => {
             { x: 0, y: 0, opacity: 1, rotate: 4, duration: 1, ease: 'power2.out' },
             0.15
           );
+      }
+
+      // 5. Scroll-triggered staggered reveals for product cards & sections
+      const revealGroups = [
+        { trigger: '#ecosystem', targets: '.gsap-device-card', y: 32 },
+        { trigger: '#features', targets: '.gsap-feature-card', y: 28 },
+        { trigger: '#workflow', targets: '.gsap-workflow-card', y: 34 },
+        { trigger: '#login-section', targets: '.gsap-login-reveal', y: 30 },
+      ];
+
+      revealGroups.forEach(({ trigger, targets, y }) => {
+        const el = document.querySelector(trigger);
+        if (!el) return;
+        gsap.from(targets, {
+          y,
+          opacity: 0,
+          duration: 0.65,
+          stagger: 0.1,
+          ease: 'power3.out',
+          clearProps: 'transform',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 78%',
+            once: true,
+          },
+        });
+      });
+
+      // 6. Dark capabilities workspace parallax
+      if (document.querySelector('.gsap-feature-media')) {
+        gsap.fromTo(
+          '.gsap-feature-media',
+          { y: 40, scale: 0.96 },
+          {
+            y: -20,
+            scale: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: '#features',
+              start: 'top bottom',
+              end: 'bottom top',
+              scrub: 1.1,
+            },
+          }
+        );
       }
     },
     { scope: homeRef }
@@ -136,6 +223,18 @@ const Home = () => {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const [now] = useState(() => new Date());
+  const currentHour = now.getHours();
+  const greetingLabel =
+    currentHour < 12 ? 'Good morning' : currentHour < 18 ? 'Good afternoon' : 'Good evening';
+  const greetingIcon =
+    currentHour < 12 ? 'bi-sunrise-fill' : currentHour < 18 ? 'bi-sun-fill' : 'bi-moon-stars-fill';
+  const formattedToday = now.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+
   const marqueeItems = [
     { icon: 'bi-cpu', text: 'TinyFaceDetector Neural Engine' },
     { icon: 'bi-fingerprint', text: '128D Vector Biometrics' },
@@ -147,6 +246,13 @@ const Home = () => {
 
   return (
     <div ref={homeRef} className="app-shell min-vh-100 d-flex flex-column position-relative overflow-x-hidden">
+      {/* GSAP Scroll Progress Bar */}
+      <div
+        ref={progressBarRef}
+        className="scroll-progress-bar"
+        style={{ transform: 'scaleX(0)' }}
+      />
+
       {/* Product Navbar */}
       <nav className="navbar navbar-expand-lg fixed-top app-navbar py-3">
         <div className="container">
@@ -179,12 +285,67 @@ const Home = () => {
         {/* 1. Product Hero Section */}
         <section
           id="hero"
-          className="position-relative d-flex align-items-center"
+          className="position-relative d-flex align-items-center hero-section-spacing"
           style={{ paddingTop: '115px', paddingBottom: '80px', minHeight: '95vh' }}
         >
           <div className="position-absolute inset-0 w-100 h-100 hero-grid-pattern pointer-events-none" style={{ top: 0, left: 0, zIndex: 0 }}></div>
 
           <div className="container position-relative" style={{ zIndex: 2 }}>
+            {/* Functionality-Based Greeting Banner */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="greeting-banner p-3 p-md-4 mb-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3"
+            >
+              <div className="d-flex align-items-start align-items-sm-center gap-3">
+                <div
+                  className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{
+                    width: '48px',
+                    height: '48px',
+                    background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-aqua))',
+                    color: '#FFFFFF',
+                    fontSize: '20px',
+                    boxShadow: '0 8px 20px -6px rgba(14, 124, 134, 0.45)',
+                  }}
+                >
+                  <i className={`bi ${greetingIcon}`}></i>
+                </div>
+                <div>
+                  <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <h5 className="fw-bold mb-0 text-theme-primary">
+                      {greetingLabel}! Welcome to FARAI Workspace
+                    </h5>
+                    <span className="badge rounded-pill app-badge-brand" style={{ fontSize: '11px' }}>
+                      {formattedToday}
+                    </span>
+                  </div>
+                  <p className="small text-theme-secondary mb-0">
+                    Your hub for Face ID Attendance, Admin-Assigned Tasks, Completion Comments, My Reports &amp; Workforce AI.
+                  </p>
+                </div>
+              </div>
+              <div className="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate('/employee/login')}
+                  className="btn app-btn-primary btn-sm px-3 py-2 d-inline-flex align-items-center gap-2"
+                >
+                  <i className="bi bi-person-badge"></i>
+                  <span>Employee Login</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/login')}
+                  className="btn app-btn-outline btn-sm px-3 py-2 d-inline-flex align-items-center gap-2"
+                >
+                  <i className="bi bi-shield-lock"></i>
+                  <span>Admin Login</span>
+                </button>
+              </div>
+            </motion.div>
+
             <div className="row align-items-center g-5">
               {/* Left Column: Value Prop & CTAs */}
               <div className="col-lg-6">
@@ -262,7 +423,7 @@ const Home = () => {
                     { value: '100%', label: 'Browser-Side AI' },
                     { value: 'Zero', label: 'Extra Hardware' },
                   ].map((metric, idx) => (
-                    <div key={idx} className="col-6 col-sm-3">
+                    <div key={idx} className="col-6 col-sm-3 gsap-metric">
                       <div className="fw-bold fs-4 text-brand" style={{ fontFamily: '"Playfair Display", serif' }}>
                         {metric.value}
                       </div>
@@ -284,7 +445,7 @@ const Home = () => {
                       <div className="d-flex align-items-center gap-2">
                         <span className="rounded-circle" style={{ width: '10px', height: '10px', backgroundColor: '#EF4444' }}></span>
                         <span className="rounded-circle" style={{ width: '10px', height: '10px', backgroundColor: '#F59E0B' }}></span>
-                        <span className="rounded-circle" style={{ width: '10px', height: '10px', backgroundColor: '#10B981' }}></span>
+                        <span className="rounded-circle" style={{ width: '10px', height: '10px', backgroundColor: '#85CED1' }}></span>
                         <span className="small text-theme-muted ms-2 fw-medium" style={{ fontSize: '12px' }}>
                           FARAI Biometric Terminal
                         </span>
@@ -297,7 +458,7 @@ const Home = () => {
                     {/* Scan Viewport */}
                     <div
                       className="scan-container rounded-4 position-relative"
-                      style={{ height: '390px', backgroundColor: '#0E1B14' }}
+                      style={{ height: '390px', backgroundColor: '#08181A' }}
                     >
                       <div className="scan-line"></div>
                       <div className="reticle-corner reticle-tl"></div>
@@ -316,7 +477,7 @@ const Home = () => {
                       <div
                         className="position-absolute bottom-0 start-0 end-0 p-3 d-flex align-items-center justify-content-between"
                         style={{
-                          background: 'linear-gradient(to top, rgba(11, 20, 16, 0.88), transparent)',
+                          background: 'linear-gradient(to top, rgba(8, 24, 26, 0.88), transparent)',
                           zIndex: 7,
                         }}
                       >
@@ -330,7 +491,7 @@ const Home = () => {
                         </div>
                         <span
                           className="badge rounded-pill px-3 py-2"
-                          style={{ backgroundColor: 'rgba(16, 185, 129, 0.22)', color: '#6EE7B7', border: '1px solid rgba(110, 231, 183, 0.4)' }}
+                          style={{ backgroundColor: 'rgba(133, 206, 209, 0.22)', color: '#85CED1', border: '1px solid rgba(133, 206, 209, 0.45)' }}
                         >
                           <i className="bi bi-shield-check me-1"></i> Encrypted
                         </span>
@@ -478,14 +639,7 @@ const Home = () => {
                   desc: 'Employees enroll their face once, mark daily attendance, and track personal rates on the go.',
                 },
               ].map((card, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.1, duration: 0.5 }}
-                  className="col-md-4"
-                >
+                <div key={i} className="col-md-4 gsap-device-card">
                   <div className="app-surface app-card-hover h-100 p-4">
                     <div
                       className="rounded-3 d-inline-flex align-items-center justify-content-center mb-3"
@@ -496,67 +650,54 @@ const Home = () => {
                     <h5 className="fw-bold mb-2 text-theme-primary">{card.title}</h5>
                     <p className="text-theme-secondary mb-0 small" style={{ lineHeight: 1.65 }}>{card.desc}</p>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* 3. Deep Forest Capabilities Section */}
+        {/* 3. Dark Teal Capabilities Section (Aqua Splash Accents) */}
         <section id="features" className="theme-forest-band py-5" style={{ paddingTop: '96px', paddingBottom: '96px' }}>
           <div className="container py-5 position-relative" style={{ zIndex: 2 }}>
             <div className="row align-items-center g-5">
-              <motion.div
-                initial={{ opacity: 0, x: -30 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.7 }}
-                className="col-lg-6"
-              >
+              <div className="col-lg-6">
                 <div
                   className="d-inline-flex align-items-center gap-2 rounded-pill px-3 py-2 mb-4"
                   style={{
-                    backgroundColor: 'rgba(94, 224, 158, 0.14)',
-                    color: '#6EE7B7',
-                    border: '1px solid rgba(94, 224, 158, 0.25)',
+                    backgroundColor: 'rgba(133, 206, 209, 0.16)',
+                    color: '#85CED1',
+                    border: '1px solid rgba(133, 206, 209, 0.32)',
                     fontSize: '12px',
                     fontWeight: 600,
                   }}
                 >
                   <i className="bi bi-stars"></i>
-                  <span>Enterprise Capabilities</span>
+                  <span>Enterprise Product Suite</span>
                 </div>
 
                 <h2 className="display-4 fw-bold mb-4" style={{ letterSpacing: '-1px' }}>
-                  Smart Attendance <br />
-                  <span className="text-gradient-on-dark">Powered by Neural AI</span>
+                  Smart Attendance &amp; <br />
+                  <span className="text-gradient-on-dark">Task Control Platform</span>
                 </h2>
 
                 <p className="lead text-muted-band mb-5" style={{ fontSize: '1.1rem', lineHeight: 1.7 }}>
-                  Privacy-first facial descriptor extraction runs locally on-device—only encrypted
-                  128-dimension vectors are persisted, keeping employee biometrics fast and secure.
+                  Combine privacy-first facial verification with admin-only task assignment, locked
+                  completion timestamps, employee closing comments, and real-time analytics.
                 </p>
 
                 <div className="row g-3">
                   {[
-                    { icon: 'bi-person-bounding-box', title: 'Face Recognition AI', desc: '68-point facial landmark matching' },
-                    { icon: 'bi-shield-lock', title: 'Shift Window Guard', desc: 'Blocks off-schedule check-ins' },
-                    { icon: 'bi-graph-up-arrow', title: 'Real-time Analytics', desc: 'Weekly & department trend charts' },
-                    { icon: 'bi-cloud-check', title: 'Serverless Cloud', desc: 'Instant Supabase persistence' },
+                    { icon: 'bi-person-bounding-box', title: 'Face Recognition AI', desc: 'On-click camera & registered face lock' },
+                    { icon: 'bi-list-check', title: 'Admin Task Workflow', desc: 'Comment & close with locked timestamp' },
+                    { icon: 'bi-graph-up-arrow', title: 'Real-time Analytics', desc: 'Completed tasks & attendance reports' },
+                    { icon: 'bi-cloud-check', title: 'Serverless Cloud', desc: 'Instant Supabase persistence & CSV' },
                   ].map((feat, i) => (
-                    <motion.div
-                      key={i}
-                      initial={{ opacity: 0, y: 16 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ delay: 0.1 * i, duration: 0.45 }}
-                      className="col-sm-6"
-                    >
+                    <div key={i} className="col-sm-6 gsap-feature-card">
                       <div className="forest-glass-card p-3 h-100">
                         <div className="d-flex align-items-start gap-3">
                           <div
                             className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
-                            style={{ width: '40px', height: '40px', backgroundColor: 'rgba(94, 224, 158, 0.15)', color: '#6EE7B7' }}
+                            style={{ width: '40px', height: '40px', backgroundColor: 'rgba(133, 206, 209, 0.16)', color: '#85CED1' }}
                           >
                             <i className={`bi ${feat.icon}`}></i>
                           </div>
@@ -566,19 +707,13 @@ const Home = () => {
                           </div>
                         </div>
                       </div>
-                    </motion.div>
+                    </div>
                   ))}
                 </div>
-              </motion.div>
+              </div>
 
-              <motion.div
-                initial={{ opacity: 0, x: 30 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.7 }}
-                className="col-lg-6"
-              >
-                <div className="forest-glass-card p-3 position-relative">
+              <div className="col-lg-6">
+                <div className="forest-glass-card p-3 position-relative gsap-feature-media">
                   <img
                     src="/workspace.png"
                     alt="Modern AI Workspace"
@@ -587,23 +722,23 @@ const Home = () => {
                   />
                   <div
                     className="forest-glass-card p-3 position-absolute d-flex align-items-center gap-3"
-                    style={{ bottom: '28px', left: '28px', right: '28px', background: 'rgba(11, 20, 16, 0.78)' }}
+                    style={{ bottom: '28px', left: '28px', right: '28px', background: 'rgba(9, 35, 41, 0.84)' }}
                   >
                     <div
                       className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-                      style={{ width: '44px', height: '44px', backgroundColor: 'rgba(94, 224, 158, 0.2)', color: '#6EE7B7' }}
+                      style={{ width: '44px', height: '44px', backgroundColor: 'rgba(133, 206, 209, 0.22)', color: '#85CED1' }}
                     >
                       <i className="bi bi-check2-circle fs-5"></i>
                     </div>
                     <div className="flex-grow-1">
-                      <div className="fw-semibold" style={{ fontSize: '14px' }}>Duplicate Check-In Protection</div>
+                      <div className="fw-semibold" style={{ fontSize: '14px' }}>Verified Check-Ins &amp; Locked Task Reports</div>
                       <div className="text-muted-band" style={{ fontSize: '12px' }}>
-                        Database-enforced daily uniqueness per employee with instant status feedback
+                        Every attendance scan and closing comment is timestamped automatically for full auditability
                       </div>
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             </div>
           </div>
         </section>
@@ -636,35 +771,28 @@ const Home = () => {
                   step: '01',
                   icon: 'bi-person-plus',
                   title: 'Admin Onboarding',
-                  desc: 'Administrators create employee profiles, assign departments, and define allowed attendance shift windows.',
+                  desc: 'Register employees with custom departments, designations, credentials, and shift attendance windows.',
                 },
                 {
                   step: '02',
                   icon: 'bi-camera-video',
-                  title: 'Face Enrollment',
-                  desc: 'Employees capture a one-time biometric scan through their webcam, generating a 128D facial descriptor.',
+                  title: 'Face Verification',
+                  desc: 'Camera opens on click to register and verify your face—blocking mismatched check-ins or face swaps.',
                 },
                 {
                   step: '03',
-                  icon: 'bi-person-bounding-box',
-                  title: 'Sub-Second Check-In',
-                  desc: 'On arrival, the neural detector matches live video against the stored descriptor within the shift window.',
+                  icon: 'bi-chat-square-check',
+                  title: 'Tasks & Closing Comments',
+                  desc: 'Admins assign tasks; employees complete them with a required comment and auto-locked date & time.',
                 },
                 {
                   step: '04',
-                  icon: 'bi-sliders',
-                  title: 'Analytics & CSV',
-                  desc: 'Real-time charts update automatically and administrators can filter or export attendance sheets anytime.',
+                  icon: 'bi-file-earmark-spreadsheet',
+                  title: 'My Reports & AI',
+                  desc: 'Closed tasks automatically list in My Reports alongside attendance logs, CSV export, and Workforce AI.',
                 },
               ].map((item, idx) => (
-                <motion.div
-                  key={idx}
-                  initial={{ opacity: 0, y: 28 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: idx * 0.1, duration: 0.5 }}
-                  className="col-md-6 col-lg-3"
-                >
+                <div key={idx} className="col-md-6 col-lg-3 gsap-workflow-card">
                   <div className="app-surface app-card-hover h-100 p-4 d-flex flex-column">
                     <div className="d-flex align-items-center justify-content-between mb-4">
                       <div
@@ -678,7 +806,7 @@ const Home = () => {
                         style={{
                           fontFamily: '"Playfair Display", serif',
                           fontSize: '1.75rem',
-                          color: 'var(--border-strong)',
+                          color: 'var(--brand-aqua)',
                         }}
                       >
                         {item.step}
@@ -687,7 +815,7 @@ const Home = () => {
                     <h5 className="fw-bold mb-2 text-theme-primary">{item.title}</h5>
                     <p className="text-theme-secondary small mb-0" style={{ lineHeight: 1.65 }}>{item.desc}</p>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
           </div>
@@ -706,12 +834,8 @@ const Home = () => {
           <div className="container py-4 position-relative" style={{ zIndex: 2 }}>
             <div className="row align-items-center g-5">
               {/* Left Column: Product Auth Card */}
-              <div className="col-lg-5">
-                <motion.div
-                  initial={{ opacity: 0, x: -30 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.65 }}
+              <div className="col-lg-5 gsap-login-reveal">
+                <div
                   className="app-surface p-4 p-md-5"
                   style={{ borderRadius: '28px' }}
                 >
@@ -892,11 +1016,11 @@ const Home = () => {
                       <span>{isAdminRegister ? 'Create Admin Account' : 'Sign In Securely'}</span>
                     </button>
                   </form>
-                </motion.div>
+                </div>
               </div>
 
               {/* Right Column: Orbital Biometric Preview */}
-              <div className="col-lg-7 d-none d-lg-block">
+              <div className="col-lg-7 d-none d-lg-block gsap-login-reveal">
                 <div className="position-relative d-flex justify-content-center align-items-center" style={{ height: '540px' }}>
                   <div className="orbit-line" style={{ width: '400px', height: '400px' }}></div>
                   <div className="orbit-line" style={{ width: '530px', height: '530px', animationDirection: 'reverse' }}></div>
@@ -934,7 +1058,7 @@ const Home = () => {
                       height: '340px',
                       border: '6px solid var(--brand-primary)',
                       boxShadow: 'var(--shadow-elevated)',
-                      backgroundColor: '#0E1B14',
+                      backgroundColor: '#08181A',
                     }}
                   >
                     <div className="scan-line"></div>

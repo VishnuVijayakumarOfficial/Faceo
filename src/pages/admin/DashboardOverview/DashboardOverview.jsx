@@ -201,8 +201,8 @@ const DashboardOverview = () => {
                   <AreaChart data={weeklyData}>
                     <defs>
                       <linearGradient id="colorPresent" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3EA76F" stopOpacity={0.32} />
-                        <stop offset="95%" stopColor="#3EA76F" stopOpacity={0} />
+                        <stop offset="5%" stopColor="#85CED1" stopOpacity={0.45} />
+                        <stop offset="95%" stopColor="#85CED1" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
@@ -218,7 +218,7 @@ const DashboardOverview = () => {
                       }}
                       itemStyle={{ color: 'var(--brand-accent)' }}
                     />
-                    <Area type="monotone" dataKey="present" stroke="#3EA76F" strokeWidth={3} fillOpacity={1} fill="url(#colorPresent)" />
+                    <Area type="monotone" dataKey="present" stroke="#2B8A92" strokeWidth={3} fillOpacity={1} fill="url(#colorPresent)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -246,7 +246,7 @@ const DashboardOverview = () => {
                         }}
                         itemStyle={{ color: 'var(--brand-accent)' }}
                       />
-                      <Bar dataKey="count" fill="#3EA76F" radius={[8, 8, 0, 0]} barSize={36} />
+                      <Bar dataKey="count" fill="#85CED1" radius={[8, 8, 0, 0]} barSize={36} />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : (

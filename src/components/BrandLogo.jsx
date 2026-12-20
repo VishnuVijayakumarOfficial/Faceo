@@ -10,10 +10,10 @@ const BrandLogo = ({ size = 'md', subtitle = null, onDark = false }) => {
           width: iconSize,
           height: iconSize,
           background: onDark
-            ? 'linear-gradient(135deg, rgba(62, 167, 111, 0.25), rgba(201, 154, 73, 0.2))'
+            ? 'linear-gradient(135deg, rgba(133, 206, 209, 0.28), rgba(200, 155, 79, 0.2))'
             : 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
-          border: onDark ? '1px solid rgba(243, 239, 230, 0.2)' : '1px solid rgba(255, 255, 255, 0.15)',
-          color: '#FAF6EE',
+          border: onDark ? '1px solid rgba(239, 249, 249, 0.22)' : '1px solid rgba(255, 255, 255, 0.15)',
+          color: '#EFF9F9',
         }}
       >
         <i className="bi bi-person-bounding-box" style={{ fontSize: size === 'sm' ? '16px' : '19px' }}></i>
@@ -29,7 +29,7 @@ const BrandLogo = ({ size = 'md', subtitle = null, onDark = false }) => {
               color: onDark ? '#FAF6EE' : 'var(--text-primary)',
             }}
           >
-            FAR<span style={{ color: onDark ? '#5EE09E' : 'var(--brand-primary)' }}>AI</span>
+            FAR<span style={{ color: onDark ? '#85CED1' : 'var(--brand-primary)' }}>AI</span>
           </span>
           <span
             className="badge rounded-pill ms-1"
@@ -37,9 +37,9 @@ const BrandLogo = ({ size = 'md', subtitle = null, onDark = false }) => {
               fontSize: '9px',
               fontWeight: 700,
               letterSpacing: '0.5px',
-              backgroundColor: onDark ? 'rgba(94, 224, 158, 0.16)' : 'var(--brand-soft)',
-              color: onDark ? '#5EE09E' : 'var(--brand-primary)',
-              border: onDark ? '1px solid rgba(94, 224, 158, 0.3)' : '1px solid var(--border-subtle)',
+              backgroundColor: onDark ? 'rgba(133, 206, 209, 0.18)' : 'var(--brand-soft)',
+              color: onDark ? '#85CED1' : 'var(--brand-primary)',
+              border: onDark ? '1px solid rgba(133, 206, 209, 0.35)' : '1px solid var(--border-subtle)',
             }}
           >
             AI
