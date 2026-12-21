@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
+import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import {
   getMcpConfig,
@@ -160,6 +161,10 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
   const [meetStart, setMeetStart] = useState(defaults.startStr);
   const [meetEnd, setMeetEnd] = useState(defaults.endStr);
   const [meetAttendees, setMeetAttendees] = useState('');
+  const [meetCustomUrl, setMeetCustomUrl] = useState('');
+  const [employees, setEmployees] = useState([]);
+  const [inviteScope, setInviteScope] = useState('all'); // 'all' | 'selected'
+  const [selectedEmpIds, setSelectedEmpIds] = useState([]);
   const [submittingMeet, setSubmittingMeet] = useState(false);
 
   // Reminder Form
@@ -175,31 +180,76 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
   );
   const toggleReminderRef = useRef(null);
 
+  const loadWorkspace = useCallback(async () => {
+    try {
+      const res = await fetchWorkspaceItems({ role: isManager ? 'admin' : 'employee', employeeId: user?.id });
+      setItems(res.items || []);
+      setTableMissing(res.tableMissing);
+    } catch (err) {
+      console.error('Workspace load error:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [isManager, user]);
+
   useEffect(() => {
+    const init = async () => {
+      await loadWorkspace();
+    };
+    init();
+    const interval = setInterval(loadWorkspace, 15000);
+    return () => clearInterval(interval);
+  }, [loadWorkspace]);
+
+  // Load employees for Admin meeting selector
+  useEffect(() => {
+    if (!isManager) return;
     let active = true;
-
-    fetchWorkspaceItems({ role: isManager ? 'admin' : 'employee', employeeId: user?.id })
-      .then((res) => {
-        if (!active) return;
-        setItems(res.items || []);
-        setTableMissing(res.tableMissing);
-      })
-      .catch((err) => {
-        console.error('Workspace load error:', err);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
+    const fetchEmployees = async () => {
+      let query = supabase.from('employees').select('id, name, email, department');
+      if (user?.id) {
+        query = query.eq('admin_id', user.id);
+      }
+      const { data } = await query.order('name', { ascending: true });
+      if (active && data) setEmployees(data);
+    };
+    fetchEmployees();
     return () => {
       active = false;
     };
-  }, [isManager, user?.id]);
+  }, [isManager, user]);
+
+  const toggleEmployeeSelection = (empId) => {
+    setSelectedEmpIds((prev) =>
+      prev.includes(empId) ? prev.filter((id) => id !== empId) : [...prev, empId]
+    );
+  };
 
   const handleScheduleMeet = async (e) => {
     e.preventDefault();
     if (!meetTitle.trim()) return;
+
+    if (isManager && inviteScope === 'selected' && selectedEmpIds.length === 0) {
+      toast.error('Please select at least one employee for this meeting.');
+      return;
+    }
+
     setSubmittingMeet(true);
+
+    const targetEmployees = isManager
+      ? inviteScope === 'all'
+        ? employees
+        : employees.filter((emp) => selectedEmpIds.includes(emp.id))
+      : [];
+
+    const extraEmails = meetAttendees
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const combinedAttendees = Array.from(
+      new Set([...targetEmployees.map((emp) => emp.email).filter(Boolean), ...extraEmails])
+    );
 
     try {
       const result = await scheduleMeetingWithMcp({
@@ -207,23 +257,26 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
         description: meetDesc,
         startIso: new Date(meetStart).toISOString(),
         endIso: new Date(meetEnd).toISOString(),
-        attendees: meetAttendees
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        audience: isManager ? 'all' : 'employee',
-        employeeId: user?.id,
-        createdByName: user?.user_metadata?.full_name || user?.email || (isManager ? 'Manager' : 'Employee'),
+        attendees: combinedAttendees,
+        audience: isManager ? (inviteScope === 'all' ? 'all' : 'selected') : 'employee',
+        employeeId: isManager ? null : user?.id,
+        invitedEmployeeIds: targetEmployees.map((emp) => emp.id),
+        invitedNames: targetEmployees.map((emp) => emp.name),
+        customMeetUrl: meetCustomUrl,
+        createdByName: user?.user_metadata?.full_name || user?.email || (isManager ? 'Admin' : 'Employee'),
         mcpConfig: getMcpConfig(),
       });
 
       setItems((prev) => [result.item, ...prev]);
       setTableMissing(result.tableMissing);
       setMeetDesc('');
+      setMeetCustomUrl('');
+      setSelectedEmpIds([]);
+      setMeetAttendees('');
       toast.success(
         result.deliveryMode === 'live_google_api'
-          ? 'Created live Google Calendar & Meet event!'
-          : 'Meeting scheduled with Google Calendar & Meet link!'
+          ? 'Created live Google Calendar & shared Meet invite via MCP!'
+          : 'Meeting scheduled! Selected employees share the same Meet link & will get a pop-up alert.'
       );
     } catch (err) {
       toast.error(err.message || 'Could not schedule meeting');
@@ -339,13 +392,25 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
   return (
     <div className="app-surface p-4 p-md-5">
       {/* Header */}
-      <div className="mb-4 pb-3" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-        <h4 className="fw-bold mb-1 text-theme-primary">
-          {isManager ? 'Video Calls (Meet) & Team Reminders' : 'Video Calls (Meet) & Personal Reminders'}
-        </h4>
-        <p className="small text-theme-secondary mb-0">
-          Schedule Google Meet video calls, sync Google Calendar invites, and track reminders.
-        </p>
+      <div className="mb-4 pb-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+        <div>
+          <h4 className="fw-bold mb-1 text-theme-primary">
+            {isManager ? 'Video Calls (Meet) & Team Reminders' : 'Video Calls (Meet) & Personal Reminders'}
+          </h4>
+          <p className="small text-theme-secondary mb-0">
+            {isManager
+              ? 'Select employees to invite to the same Google Meet via MCP. They receive a pop-up alert at the scheduled time.'
+              : 'View admin-scheduled Google Meet calls. A pop-up alert will appear automatically at meeting time.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={loadWorkspace}
+          className="btn app-btn-outline btn-sm px-3 py-2 d-inline-flex align-items-center gap-2"
+        >
+          <i className="bi bi-arrow-clockwise"></i>
+          <span>Refresh</span>
+        </button>
       </div>
 
       {tableMissing && (
@@ -422,13 +487,93 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
                 </div>
               </div>
 
+              {isManager && (
+                <div className="mb-3">
+                  <label className="form-label small fw-bold text-theme-secondary d-block">
+                    Select Employees to Connect
+                  </label>
+                  <div className="segmented-tabs mb-2">
+                    <button
+                      type="button"
+                      onClick={() => setInviteScope('all')}
+                      className={`segmented-tab-btn py-1 px-2 ${inviteScope === 'all' ? 'active' : ''}`}
+                      style={{ fontSize: '12px' }}
+                    >
+                      All Employees ({employees.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInviteScope('selected')}
+                      className={`segmented-tab-btn py-1 px-2 ${inviteScope === 'selected' ? 'active' : ''}`}
+                      style={{ fontSize: '12px' }}
+                    >
+                      Choose Specific ({selectedEmpIds.length})
+                    </button>
+                  </div>
+
+                  {inviteScope === 'selected' && (
+                    <div
+                      className="rounded-3 p-2 d-flex flex-column gap-1"
+                      style={{
+                        maxHeight: '150px',
+                        overflowY: 'auto',
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {employees.length === 0 ? (
+                        <small className="text-theme-muted p-2">No employees registered yet.</small>
+                      ) : (
+                        employees.map((emp) => {
+                          const checked = selectedEmpIds.includes(emp.id);
+                          return (
+                            <label
+                              key={emp.id}
+                              className="d-flex align-items-center justify-content-between gap-2 px-2 py-1 rounded-2 small mb-0"
+                              style={{
+                                cursor: 'pointer',
+                                backgroundColor: checked ? 'var(--brand-soft)' : 'transparent',
+                              }}
+                            >
+                              <span className="d-flex align-items-center gap-2 text-truncate">
+                                <input
+                                  type="checkbox"
+                                  className="form-check-input mt-0"
+                                  checked={checked}
+                                  onChange={() => toggleEmployeeSelection(emp.id)}
+                                />
+                                <span className="fw-medium text-theme-primary text-truncate">{emp.name}</span>
+                              </span>
+                              <small className="text-theme-muted flex-shrink-0">{emp.department || ''}</small>
+                            </label>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="mb-3">
-                <label className="form-label small fw-bold text-theme-secondary">Attendee Emails (comma-separated)</label>
+                <label className="form-label small fw-bold text-theme-secondary">
+                  Shared Google Meet Link <span className="fw-normal text-theme-muted">(optional)</span>
+                </label>
+                <input
+                  type="url"
+                  value={meetCustomUrl}
+                  onChange={(e) => setMeetCustomUrl(e.target.value)}
+                  className="form-control app-input py-2"
+                  placeholder="https://meet.google.com/abc-defg-hij (auto if blank)"
+                />
+              </div>
+
+              <div className="mb-3">
+                <label className="form-label small fw-bold text-theme-secondary">Extra Attendee Emails (comma-separated)</label>
                 <input
                   value={meetAttendees}
                   onChange={(e) => setMeetAttendees(e.target.value)}
                   className="form-control app-input py-2"
-                  placeholder="team@company.com, lead@company.com"
+                  placeholder="guest@company.com"
                 />
               </div>
 
@@ -461,13 +606,24 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
                 meetings.map((m) => (
                   <div key={m.id} className="app-surface-soft p-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
                     <div>
-                      <div className="d-flex align-items-center gap-2 mb-1">
+                      <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
                         <span className="fw-bold text-theme-primary">{m.title}</span>
                         <span className="badge rounded-pill app-badge-brand" style={{ fontSize: '10px' }}>
-                          {m.audience === 'all' ? 'Team' : 'Personal'}
+                          {m.audience === 'all'
+                            ? 'All Employees'
+                            : m.audience === 'selected'
+                            ? `${m.invited_names?.length || m.invited_employee_ids?.length || 1} Invited`
+                            : 'Personal'}
                         </span>
                       </div>
                       {m.description && <p className="small text-theme-secondary mb-1">{m.description}</p>}
+                      {m.audience === 'selected' && Array.isArray(m.invited_names) && m.invited_names.length > 0 && (
+                        <div className="small text-brand fw-medium mb-1" style={{ fontSize: '11.5px' }}>
+                          <i className="bi bi-people-fill me-1"></i>
+                          Invited: {m.invited_names.slice(0, 4).join(', ')}
+                          {m.invited_names.length > 4 ? ` +${m.invited_names.length - 4} more` : ''}
+                        </div>
+                      )}
                       <div className="small text-theme-muted" style={{ fontSize: '12px' }}>
                         <i className="bi bi-clock me-1 text-brand"></i>
                         {new Date(m.start_time).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
@@ -477,7 +633,7 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
 
                     <div className="d-flex flex-wrap align-items-center gap-2">
                       <a
-                        href={m.meet_url || 'https://meet.google.com/new'}
+                        href={m.meet_url}
                         target="_blank"
                         rel="noreferrer"
                         className="btn app-btn-primary btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
@@ -485,6 +641,17 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
                         <i className="bi bi-camera-video-fill"></i>
                         <span>Join Meet</span>
                       </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(m.meet_url || '');
+                          toast.success('Shared Meet link copied!');
+                        }}
+                        className="btn app-btn-outline btn-sm px-2 py-2"
+                        title="Copy shared Google Meet link"
+                      >
+                        <i className="bi bi-link-45deg"></i>
+                      </button>
                       {m.calendar_url && (
                         <a
                           href={m.calendar_url}

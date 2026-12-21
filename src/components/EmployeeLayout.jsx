@@ -2,6 +2,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import BrandLogo from './BrandLogo';
 import ThemeToggle from './ThemeToggle';
+import MeetingAlertMonitor from './MeetingAlertMonitor';
 
 const EmployeeLayout = ({
   title,
@@ -85,15 +86,18 @@ const EmployeeLayout = ({
                 <BrandLogo size="sm" subtitle="Employee Portal" onDark />
               </div>
               <div
-                className="d-sm-none d-flex align-items-center justify-content-center rounded-3"
+                className="d-sm-none d-flex align-items-center justify-content-center rounded-3 p-1"
                 style={{
-                  width: '36px',
-                  height: '36px',
-                  background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
-                  color: '#FAF6EE',
+                  width: '40px',
+                  height: '40px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.96)',
                 }}
               >
-                <i className="bi bi-person-bounding-box" style={{ fontSize: '18px' }}></i>
+                <img
+                  src="/logo.webp"
+                  alt="FAIR AI"
+                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                />
               </div>
             </div>
 
@@ -249,6 +253,9 @@ const EmployeeLayout = ({
           <main className="flex-grow-1 p-3 p-md-4 overflow-auto">{children}</main>
         </div>
       </div>
+
+      {/* Global Pop-Up Alert for Admin-Scheduled Google Meetings */}
+      <MeetingAlertMonitor />
     </div>
   );
 };

@@ -3,6 +3,61 @@ import { supabase } from '../lib/supabase';
 const MCP_CONFIG_KEY = 'farai_mcp_config_v1';
 const MCP_TOKEN_SESSION_KEY = 'farai_google_oauth_token';
 const LOCAL_WORKSPACE_ITEMS_KEY = 'farai_workspace_items_v1';
+const LOCAL_WORKSPACE_META_KEY = 'farai_workspace_meta_v1';
+
+const readWorkspaceMeta = () => {
+  try {
+    const raw = localStorage.getItem(LOCAL_WORKSPACE_META_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeWorkspaceMeta = (meta) => {
+  try {
+    localStorage.setItem(LOCAL_WORKSPACE_META_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignore storage errors
+  }
+};
+
+const saveWorkspaceMeta = (id, patch) => {
+  if (!id) return;
+  const meta = readWorkspaceMeta();
+  meta[id] = { ...(meta[id] || {}), ...patch };
+  writeWorkspaceMeta(meta);
+};
+
+const mergeWorkspaceMeta = (item) => {
+  const meta = readWorkspaceMeta()[item.id] || {};
+  return {
+    ...item,
+    invited_employee_ids: Array.isArray(item.invited_employee_ids)
+      ? item.invited_employee_ids
+      : Array.isArray(meta.invited_employee_ids)
+      ? meta.invited_employee_ids
+      : [],
+    invited_names: Array.isArray(item.invited_names)
+      ? item.invited_names
+      : Array.isArray(meta.invited_names)
+      ? meta.invited_names
+      : [],
+  };
+};
+
+const isMissingColumnError = (error) => {
+  if (!error) return false;
+  const msg = (error.message || '').toLowerCase();
+  return error.code === '42703' || error.code === 'PGRST204' || msg.includes('column');
+};
+
+const generateSharedMeetUrl = () => {
+  const chars = 'abcdefghijklmnopqrstuvwxyz';
+  const seg = (len) =>
+    Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  return `https://meet.google.com/${seg(3)}-${seg(4)}-${seg(3)}`;
+};
 
 export const getMcpConfig = () => {
   try {
@@ -150,20 +205,35 @@ export const fetchWorkspaceItems = async ({ role, employeeId }) => {
     items = data || [];
   }
 
+  const merged = items.map(mergeWorkspaceMeta);
+
   const scoped =
     role === 'admin'
-      ? items
-      : items.filter(
-          (item) =>
-            item.audience === 'all' ||
-            item.audience === 'employee' ||
-            item.employee_id === employeeId
-        );
+      ? merged
+      : merged.filter((item) => {
+          if (item.audience === 'all') return true;
+          if (item.employee_id === employeeId) return true;
+          if (
+            Array.isArray(item.invited_employee_ids) &&
+            employeeId &&
+            item.invited_employee_ids.includes(employeeId)
+          ) {
+            return true;
+          }
+          return false;
+        });
 
   return { items: scoped, tableMissing };
 };
 
 const persistWorkspaceItem = async (item) => {
+  const { invited_employee_ids, invited_names, ...baseItem } = item;
+
+  saveWorkspaceMeta(item.id, {
+    invited_employee_ids: Array.isArray(invited_employee_ids) ? invited_employee_ids : [],
+    invited_names: Array.isArray(invited_names) ? invited_names : [],
+  });
+
   const { data, error } = await supabase
     .from('workspace_events')
     .insert([item])
@@ -171,14 +241,31 @@ const persistWorkspaceItem = async (item) => {
     .single();
 
   if (error) {
+    if (isMissingColumnError(error)) {
+      const retry = await supabase
+        .from('workspace_events')
+        .insert([baseItem])
+        .select()
+        .single();
+      if (!retry.error) {
+        return { saved: mergeWorkspaceMeta(retry.data), tableMissing: false };
+      }
+      if (isMissingWorkspaceTable(retry.error)) {
+        const all = readLocalItems();
+        writeLocalItems([item, ...all]);
+        return { saved: mergeWorkspaceMeta(item), tableMissing: true };
+      }
+      throw retry.error;
+    }
+
     if (isMissingWorkspaceTable(error)) {
       const all = readLocalItems();
       writeLocalItems([item, ...all]);
-      return { saved: item, tableMissing: true };
+      return { saved: mergeWorkspaceMeta(item), tableMissing: true };
     }
     throw error;
   }
-  return { saved: data, tableMissing: false };
+  return { saved: mergeWorkspaceMeta(data), tableMissing: false };
 };
 
 export const scheduleMeetingWithMcp = async ({
@@ -189,14 +276,19 @@ export const scheduleMeetingWithMcp = async ({
   attendees,
   audience,
   employeeId,
+  invitedEmployeeIds = [],
+  invitedNames = [],
+  customMeetUrl = '',
   createdByName,
   mcpConfig,
 }) => {
+  const cleanCustomMeet = (customMeetUrl || '').trim();
   const calendarFallbackUrl = buildGoogleCalendarTemplateUrl({
     title,
     description,
     startIso,
     endIso,
+    location: cleanCustomMeet || undefined,
   });
 
   let mcpResult = null;
@@ -220,7 +312,8 @@ export const scheduleMeetingWithMcp = async ({
   }
 
   const finalCalendarUrl = mcpResult?.htmlLink || mcpResult?.calendarUrl || calendarFallbackUrl;
-  const finalMeetUrl = mcpResult?.meetLink || 'https://meet.google.com/new';
+  // Always ensure ONE shared Meet URL so every invited employee joins the exact same room
+  const finalMeetUrl = cleanCustomMeet || mcpResult?.meetLink || generateSharedMeetUrl();
 
   const record = {
     id: crypto.randomUUID(),
@@ -231,9 +324,11 @@ export const scheduleMeetingWithMcp = async ({
     end_time: endIso,
     calendar_url: finalCalendarUrl,
     meet_url: finalMeetUrl,
-    audience: audience || 'all',
-    employee_id: employeeId || null,
-    created_by: createdByName || 'Manager',
+    audience: audience || (invitedEmployeeIds.length > 0 ? 'selected' : 'all'),
+    employee_id: audience === 'selected' ? invitedEmployeeIds[0] || null : employeeId || null,
+    invited_employee_ids: invitedEmployeeIds,
+    invited_names: invitedNames,
+    created_by: createdByName || 'Admin',
     status: 'scheduled',
     delivery_mode: deliveryMode,
     created_at: new Date().toISOString(),

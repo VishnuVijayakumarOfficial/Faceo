@@ -117,6 +117,8 @@ CREATE TABLE workspace_events (
     meet_url TEXT,
     audience TEXT DEFAULT 'all',
     employee_id UUID REFERENCES employees(id) ON DELETE SET NULL,
+    invited_employee_ids JSONB DEFAULT '[]'::jsonb,
+    invited_names JSONB DEFAULT '[]'::jsonb,
     created_by TEXT,
     status TEXT DEFAULT 'scheduled',
     delivery_mode TEXT,
