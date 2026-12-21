@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
+import { getLocalDateStr } from '../../../utils/dateUtils';
 
 const isPastShiftEndToday = (endTime, dateStr) => {
   if (!endTime) return false;
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getLocalDateStr();
   if (dateStr !== todayStr) return false;
   const now = new Date();
   const currentMins = now.getHours() * 60 + now.getMinutes();
@@ -18,7 +20,7 @@ const AttendanceReports = () => {
   const [allEmployees, setAllEmployees] = useState([]);
   const [attendanceMap, setAttendanceMap] = useState({});
   const [loading, setLoading] = useState(true);
-  const [dateFilter, setDateFilter] = useState(new Date().toISOString().split('T')[0]);
+  const [dateFilter, setDateFilter] = useState(() => getLocalDateStr());
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -28,28 +30,38 @@ const AttendanceReports = () => {
     let empQuery = supabase
       .from('employees')
       .select('id, name, employee_id, department, designation, face_image, face_descriptor, attendance_start_time, attendance_end_time');
-    if (user) {
+    if (user?.id) {
       empQuery = empQuery.eq('admin_id', user.id);
     }
-    const { data: empData } = await empQuery.order('name', { ascending: true });
-
-    let attQuery = supabase
-      .from('attendance')
-      .select('employee_id, login_time, status, employees!inner(admin_id)')
-      .eq('date', dateFilter);
-    if (user) {
-      attQuery = attQuery.eq('employees.admin_id', user.id);
+    const { data: empData, error: empError } = await empQuery.order('name', { ascending: true });
+    if (empError) {
+      console.error('Error fetching employees for attendance report:', empError);
+      toast.error(`Failed to load employees: ${empError.message}`);
     }
-    const { data: attData } = await attQuery;
+
+    const employees = empData || [];
+    const empIds = employees.map((e) => e.id);
 
     const map = {};
-    if (attData) {
-      attData.forEach((att) => {
-        map[att.employee_id] = att;
-      });
+    if (empIds.length > 0) {
+      // Query directly by employee_id list (avoids brittle PostgREST inner joins)
+      const { data: attData, error: attError } = await supabase
+        .from('attendance')
+        .select('id, employee_id, date, login_time, status')
+        .in('employee_id', empIds)
+        .eq('date', dateFilter);
+
+      if (attError) {
+        console.error('Error fetching attendance records:', attError);
+        toast.error(`Failed to load attendance: ${attError.message}`);
+      } else if (attData) {
+        attData.forEach((att) => {
+          map[att.employee_id] = att;
+        });
+      }
     }
 
-    setAllEmployees(empData || []);
+    setAllEmployees(employees);
     setAttendanceMap(map);
     setLoading(false);
   }, [dateFilter, user]);

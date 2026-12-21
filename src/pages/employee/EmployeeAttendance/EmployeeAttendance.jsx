@@ -4,6 +4,7 @@ import { supabase } from '../../../lib/supabase';
 import { loadModels, getFaceDescriptor, compareFaces } from '../../../utils/faceApi';
 import { useAuth } from '../../../hooks/useAuth';
 import EmployeeLayout from '../../../components/EmployeeLayout';
+import { getLocalDateStr } from '../../../utils/dateUtils';
 
 const EmployeeAttendance = () => {
   const { user, signOut } = useAuth();
@@ -90,7 +91,7 @@ const EmployeeAttendance = () => {
 
     setEmployeeInfo(data);
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateStr();
     const { data: attData } = await supabase
       .from('attendance')
       .select('id, status')
@@ -255,7 +256,7 @@ const EmployeeAttendance = () => {
       const { error: insertError } = await supabase.from('attendance').insert([
         {
           employee_id: user.id,
-          date: new Date().toISOString().split('T')[0],
+          date: getLocalDateStr(),
           login_time: new Date().toISOString(),
           status: attendanceStatus,
         },

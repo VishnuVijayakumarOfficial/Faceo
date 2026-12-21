@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../../lib/supabase';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../hooks/useAuth';
+import { getLocalDateStr } from '../../../utils/dateUtils';
 
 const EmployeeManagement = () => {
   const { user } = useAuth();
@@ -33,16 +34,23 @@ const EmployeeManagement = () => {
 
     const { data: empData, error: empError } = await query.order('created_at', { ascending: false });
 
-    const today = new Date().toISOString().split('T')[0];
-    let attQuery = supabase
-      .from('attendance')
-      .select('employee_id, status, employees!inner(admin_id)')
-      .eq('date', today);
+    const today = getLocalDateStr();
+    const empIds = (empData || []).map((e) => e.id);
+    let attData = [];
 
-    if (user) {
-      attQuery = attQuery.eq('employees.admin_id', user.id);
+    if (empIds.length > 0) {
+      const { data: fetchedAtt, error: attError } = await supabase
+        .from('attendance')
+        .select('employee_id, status, date')
+        .in('employee_id', empIds)
+        .eq('date', today);
+
+      if (attError) {
+        console.error('Error fetching today attendance:', attError);
+      } else {
+        attData = fetchedAtt || [];
+      }
     }
-    const { data: attData } = await attQuery;
 
     if (!empError && empData) {
       const attendanceMap = {};

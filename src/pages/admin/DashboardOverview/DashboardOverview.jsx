@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
+import { getLocalDateStr } from '../../../utils/dateUtils';
 import {
   AreaChart,
   Area,
@@ -64,78 +65,81 @@ const DashboardOverview = () => {
   const fetchStats = useCallback(async () => {
     setLoading(true);
     try {
-      let totalQuery = supabase
+      let empQuery = supabase
         .from('employees')
-        .select('*', { count: 'exact', head: true });
-      if (user) {
-        totalQuery = totalQuery.eq('admin_id', user.id);
+        .select('id, name, department');
+      if (user?.id) {
+        empQuery = empQuery.eq('admin_id', user.id);
       }
-      const { count: total } = await totalQuery;
+      const { data: empList } = await empQuery;
+      const employees = empList || [];
+      const total = employees.length;
+      const empIds = employees.map((e) => e.id);
+      const empMap = employees.reduce((acc, e) => {
+        acc[e.id] = e;
+        return acc;
+      }, {});
 
-      const today = new Date().toISOString().split('T')[0];
-      let presentQuery = supabase
-        .from('attendance')
-        .select('*, employees!inner(admin_id)', { count: 'exact', head: true })
-        .eq('date', today)
-        .in('status', ['Present', 'Late']);
-      if (user) {
-        presentQuery = presentQuery.eq('employees.admin_id', user.id);
+      const today = getLocalDateStr();
+      let attendanceData = [];
+      let present = 0;
+
+      if (empIds.length > 0) {
+        const lastWeek = new Date();
+        lastWeek.setDate(lastWeek.getDate() - 6);
+        const { data: attRows } = await supabase
+          .from('attendance')
+          .select('id, employee_id, date, login_time, status')
+          .in('employee_id', empIds)
+          .gte('date', getLocalDateStr(lastWeek))
+          .order('login_time', { ascending: false });
+
+        attendanceData = attRows || [];
+        present = attendanceData.filter(
+          (att) => att.date === today && (att.status === 'Present' || att.status === 'Late')
+        ).length;
       }
-      const { count: present } = await presentQuery;
 
-      const absent = Math.max(0, (total || 0) - (present || 0));
+      const absent = Math.max(0, total - present);
       const avg = total > 0 ? ((present / total) * 100).toFixed(1) + '%' : '0%';
 
-      setStats({ total: total || 0, present: present || 0, absent, avg });
-
-      const lastWeek = new Date();
-      lastWeek.setDate(lastWeek.getDate() - 6);
-      let attendanceQuery = supabase
-        .from('attendance')
-        .select(`*, employees!inner(name, department, admin_id)`)
-        .gte('date', lastWeek.toISOString().split('T')[0])
-        .order('login_time', { ascending: false });
-      if (user) {
-        attendanceQuery = attendanceQuery.eq('employees.admin_id', user.id);
-      }
-      const { data: attendanceData } = await attendanceQuery;
+      setStats({ total, present, absent, avg });
 
       const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       const weekMap = {};
       for (let i = 6; i >= 0; i--) {
         const d = new Date();
         d.setDate(d.getDate() - i);
-        weekMap[days[d.getDay()]] = { name: days[d.getDay()], present: 0, absent: total || 0 };
+        weekMap[days[d.getDay()]] = { name: days[d.getDay()], present: 0, absent: total };
       }
 
       const deptMap = {};
       const recent = [];
 
-      if (attendanceData) {
-        attendanceData.forEach((att) => {
-          const dayName = days[new Date(att.date).getDay()];
-          if (weekMap[dayName]) {
-            weekMap[dayName].present += 1;
-            weekMap[dayName].absent = Math.max(0, weekMap[dayName].absent - 1);
-          }
+      attendanceData.forEach((att) => {
+        const emp = empMap[att.employee_id];
+        const dayName = days[new Date(`${att.date}T00:00:00`).getDay()];
+        if (weekMap[dayName]) {
+          weekMap[dayName].present += 1;
+          weekMap[dayName].absent = Math.max(0, weekMap[dayName].absent - 1);
+        }
 
-          if (att.date === today && att.employees) {
-            const dept = att.employees.department || 'Other';
-            deptMap[dept] = (deptMap[dept] || 0) + 1;
-          }
+        if (att.date === today && emp) {
+          const dept = emp.department || 'Other';
+          deptMap[dept] = (deptMap[dept] || 0) + 1;
+        }
 
-          if (recent.length < 5) {
-            recent.push({
-              name: att.employees?.name || 'Unknown',
-              time: att.login_time
-                ? new Date(att.login_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                : '-',
-              status: att.status || 'Present',
-              method: 'Face ID',
-            });
-          }
-        });
-      }
+        if (recent.length < 5) {
+          recent.push({
+            name: emp?.name || 'Unknown',
+            time: att.login_time
+              ? new Date(att.login_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              : '-',
+            status: att.status || 'Present',
+            method: 'Face ID',
+          });
+        }
+      });
 
       setWeeklyData(Object.values(weekMap));
       setDeptData(Object.keys(deptMap).map((k) => ({ dept: k, count: deptMap[k] })));
