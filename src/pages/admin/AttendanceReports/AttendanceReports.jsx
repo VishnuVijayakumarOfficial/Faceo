@@ -1,6 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
+
+const isPastShiftEndToday = (endTime, dateStr) => {
+  if (!endTime) return false;
+  const todayStr = new Date().toISOString().split('T')[0];
+  if (dateStr !== todayStr) return false;
+  const now = new Date();
+  const currentMins = now.getHours() * 60 + now.getMinutes();
+  const [eh, em] = endTime.split(':').map(Number);
+  if (Number.isNaN(eh) || Number.isNaN(em)) return false;
+  return currentMins > eh * 60 + em;
+};
 
 const AttendanceReports = () => {
   const { user } = useAuth();
@@ -11,48 +22,61 @@ const AttendanceReports = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
+  const fetchData = useCallback(async () => {
+    setLoading(true);
 
-      let empQuery = supabase
-        .from('employees')
-        .select('id, name, employee_id, department, designation, face_image, face_descriptor');
-      if (user) {
-        empQuery = empQuery.eq('admin_id', user.id);
-      }
-      const { data: empData } = await empQuery.order('name', { ascending: true });
+    let empQuery = supabase
+      .from('employees')
+      .select('id, name, employee_id, department, designation, face_image, face_descriptor, attendance_start_time, attendance_end_time');
+    if (user) {
+      empQuery = empQuery.eq('admin_id', user.id);
+    }
+    const { data: empData } = await empQuery.order('name', { ascending: true });
 
-      let attQuery = supabase
-        .from('attendance')
-        .select('employee_id, login_time, status, employees!inner(admin_id)')
-        .eq('date', dateFilter);
-      if (user) {
-        attQuery = attQuery.eq('employees.admin_id', user.id);
-      }
-      const { data: attData } = await attQuery;
+    let attQuery = supabase
+      .from('attendance')
+      .select('employee_id, login_time, status, employees!inner(admin_id)')
+      .eq('date', dateFilter);
+    if (user) {
+      attQuery = attQuery.eq('employees.admin_id', user.id);
+    }
+    const { data: attData } = await attQuery;
 
-      const map = {};
-      if (attData) {
-        attData.forEach((att) => {
-          map[att.employee_id] = att;
-        });
-      }
+    const map = {};
+    if (attData) {
+      attData.forEach((att) => {
+        map[att.employee_id] = att;
+      });
+    }
 
-      setAllEmployees(empData || []);
-      setAttendanceMap(map);
-      setLoading(false);
-    };
-
-    fetchData();
+    setAllEmployees(empData || []);
+    setAttendanceMap(map);
+    setLoading(false);
   }, [dateFilter, user]);
 
-  const mergedRecords = allEmployees.map((emp) => ({
-    ...emp,
-    attendance: attendanceMap[emp.id] || null,
-    status: attendanceMap[emp.id] ? attendanceMap[emp.id].status : 'Absent',
-    login_time: attendanceMap[emp.id]?.login_time || null,
-  }));
+  useEffect(() => {
+    const init = async () => {
+      await fetchData();
+    };
+    init();
+  }, [fetchData]);
+
+  const mergedRecords = allEmployees.map((emp) => {
+    const att = attendanceMap[emp.id] || null;
+    let status = 'Absent';
+    if (att) {
+      status = att.status;
+    } else if (isPastShiftEndToday(emp.attendance_end_time, dateFilter)) {
+      status = 'Late';
+    }
+    return {
+      ...emp,
+      attendance: att,
+      status,
+      missedDeadline: !att && status === 'Late',
+      login_time: att?.login_time || null,
+    };
+  });
 
   const filtered = mergedRecords.filter((rec) => {
     const matchesSearch =
@@ -65,9 +89,10 @@ const AttendanceReports = () => {
   });
 
   const presentCount = mergedRecords.filter((r) => r.status === 'Present').length;
+  const lateCount = mergedRecords.filter((r) => r.status === 'Late').length;
   const absentCount = mergedRecords.filter((r) => r.status === 'Absent').length;
   const attendanceRate =
-    allEmployees.length > 0 ? Math.round((presentCount / allEmployees.length) * 100) : 0;
+    allEmployees.length > 0 ? Math.round(((presentCount + lateCount) / allEmployees.length) * 100) : 0;
 
   const exportCSV = () => {
     const headers = ['Name', 'Employee ID', 'Department', 'Status', 'Login Time'];
@@ -107,12 +132,12 @@ const AttendanceReports = () => {
       </div>
 
       {/* Summary Stats */}
-      <div className="row g-4 mb-4">
-        <div className="col-md-4">
-          <div className="app-surface p-4 d-flex align-items-center gap-3">
+      <div className="row g-3 mb-4">
+        <div className="col-6 col-lg-3">
+          <div className="app-surface p-3 p-md-4 d-flex align-items-center gap-3">
             <div
-              className="rounded-circle d-flex align-items-center justify-content-center"
-              style={{ width: '52px', height: '52px', backgroundColor: 'var(--brand-accent-soft)', color: 'var(--brand-accent)' }}
+              className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+              style={{ width: '48px', height: '48px', backgroundColor: 'var(--brand-accent-soft)', color: 'var(--brand-accent)' }}
             >
               <i className="bi bi-person-check fs-4"></i>
             </div>
@@ -122,11 +147,25 @@ const AttendanceReports = () => {
             </div>
           </div>
         </div>
-        <div className="col-md-4">
-          <div className="app-surface p-4 d-flex align-items-center gap-3">
+        <div className="col-6 col-lg-3">
+          <div className="app-surface p-3 p-md-4 d-flex align-items-center gap-3">
             <div
-              className="rounded-circle d-flex align-items-center justify-content-center"
-              style={{ width: '52px', height: '52px', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
+              className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+              style={{ width: '48px', height: '48px', backgroundColor: 'var(--warning-soft)', color: 'var(--warning)' }}
+            >
+              <i className="bi bi-clock-history fs-4"></i>
+            </div>
+            <div>
+              <p className="small text-theme-muted mb-0 fw-semibold">Late Attendance</p>
+              <h3 className="fw-bold mb-0 text-theme-primary">{loading ? '...' : lateCount}</h3>
+            </div>
+          </div>
+        </div>
+        <div className="col-6 col-lg-3">
+          <div className="app-surface p-3 p-md-4 d-flex align-items-center gap-3">
+            <div
+              className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+              style={{ width: '48px', height: '48px', backgroundColor: 'var(--danger-soft)', color: 'var(--danger)' }}
             >
               <i className="bi bi-person-x fs-4"></i>
             </div>
@@ -136,11 +175,11 @@ const AttendanceReports = () => {
             </div>
           </div>
         </div>
-        <div className="col-md-4">
-          <div className="app-surface p-4 d-flex align-items-center gap-3">
+        <div className="col-6 col-lg-3">
+          <div className="app-surface p-3 p-md-4 d-flex align-items-center gap-3">
             <div
-              className="rounded-circle d-flex align-items-center justify-content-center"
-              style={{ width: '52px', height: '52px', backgroundColor: 'var(--brand-soft)', color: 'var(--brand-primary)' }}
+              className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+              style={{ width: '48px', height: '48px', backgroundColor: 'var(--brand-soft)', color: 'var(--brand-primary)' }}
             >
               <i className="bi bi-person-bounding-box fs-4"></i>
             </div>
@@ -182,12 +221,13 @@ const AttendanceReports = () => {
           </div>
           <div className="col-md-4">
             <div className="segmented-tabs">
-              {['All', 'Present', 'Absent'].map((s) => (
+              {['All', 'Present', 'Late', 'Absent'].map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setStatusFilter(s)}
-                  className={`segmented-tab-btn py-2 ${statusFilter === s ? 'active' : ''}`}
+                  className={`segmented-tab-btn py-2 px-2 ${statusFilter === s ? 'active' : ''}`}
+                  style={{ fontSize: '12px' }}
                 >
                   {s}
                 </button>
@@ -199,6 +239,22 @@ const AttendanceReports = () => {
 
       {/* Table */}
       <div className="app-surface overflow-hidden">
+        <div
+          className="px-4 py-3 d-flex align-items-center justify-content-between"
+          style={{ borderBottom: '1px solid var(--border-subtle)' }}
+        >
+          <h6 className="fw-bold mb-0 text-theme-primary">Daily Attendance Records</h6>
+          <button
+            type="button"
+            onClick={fetchData}
+            disabled={loading}
+            className="btn app-btn-outline btn-sm px-2 py-1 d-inline-flex align-items-center gap-1"
+            title="Refresh attendance & face data"
+          >
+            <i className="bi bi-arrow-clockwise"></i>
+            <span className="d-none d-sm-inline small">Refresh</span>
+          </button>
+        </div>
         <div className="table-responsive">
           <table className="table app-table align-middle mb-0">
             <thead>
@@ -286,11 +342,24 @@ const AttendanceReports = () => {
                     <td>
                       <span
                         className={`badge rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 ${
-                          rec.status === 'Present' ? 'app-badge-success' : 'app-badge-danger'
+                          rec.status === 'Present'
+                            ? 'app-badge-success'
+                            : rec.status === 'Late'
+                            ? 'app-badge-warning'
+                            : 'app-badge-danger'
                         }`}
                       >
-                        <i className={`bi ${rec.status === 'Present' ? 'bi-person-check' : 'bi-person-x'}`} style={{ fontSize: '12px' }}></i>
-                        <span>{rec.status}</span>
+                        <i
+                          className={`bi ${
+                            rec.status === 'Present'
+                              ? 'bi-person-check'
+                              : rec.status === 'Late'
+                              ? 'bi-clock-history'
+                              : 'bi-person-x'
+                          }`}
+                          style={{ fontSize: '12px' }}
+                        ></i>
+                        <span>{rec.missedDeadline ? 'Late Attendance' : rec.status}</span>
                       </span>
                     </td>
                   </tr>

@@ -52,10 +52,22 @@ const EmployeeManagement = () => {
         });
       }
 
-      const merged = empData.map((emp) => ({
-        ...emp,
-        todayStatus: attendanceMap[emp.id] || 'Absent',
-      }));
+      const now = new Date();
+      const currentMins = now.getHours() * 60 + now.getMinutes();
+
+      const merged = empData.map((emp) => {
+        let todayStatus = attendanceMap[emp.id] || null;
+        if (!todayStatus && emp.attendance_end_time) {
+          const [eh, em] = emp.attendance_end_time.split(':').map(Number);
+          if (!Number.isNaN(eh) && !Number.isNaN(em) && currentMins > eh * 60 + em) {
+            todayStatus = 'Late';
+          }
+        }
+        return {
+          ...emp,
+          todayStatus: todayStatus || 'Absent',
+        };
+      });
       setEmployees(merged);
     }
 
@@ -259,6 +271,22 @@ const EmployeeManagement = () => {
 
       {/* Directory Table */}
       <div className="app-surface overflow-hidden">
+        <div
+          className="px-4 py-3 d-flex align-items-center justify-content-between"
+          style={{ borderBottom: '1px solid var(--border-subtle)' }}
+        >
+          <h6 className="fw-bold mb-0 text-theme-primary">Employees List ({filteredEmployees.length})</h6>
+          <button
+            type="button"
+            onClick={fetchEmployees}
+            disabled={loading}
+            className="btn app-btn-outline btn-sm px-2 py-1 d-inline-flex align-items-center gap-1"
+            title="Refresh employee directory & face statuses"
+          >
+            <i className="bi bi-arrow-clockwise"></i>
+            <span className="d-none d-sm-inline small">Refresh</span>
+          </button>
+        </div>
         <div className="table-responsive">
           <table className="table app-table align-middle mb-0">
             <thead>
@@ -346,10 +374,18 @@ const EmployeeManagement = () => {
                     <td>
                       <span
                         className={`badge rounded-pill px-3 py-1 ${
-                          emp.todayStatus === 'Present' ? 'app-badge-success' : 'app-badge-danger'
+                          emp.todayStatus === 'Present'
+                            ? 'app-badge-success'
+                            : emp.todayStatus === 'Late'
+                            ? 'app-badge-warning'
+                            : 'app-badge-danger'
                         }`}
                       >
-                        {emp.todayStatus === 'Present' ? 'Present Today' : 'Not Logged In'}
+                        {emp.todayStatus === 'Present'
+                          ? 'Present Today'
+                          : emp.todayStatus === 'Late'
+                          ? 'Late Attendance'
+                          : 'Not Logged In'}
                       </span>
                     </td>
                     <td>

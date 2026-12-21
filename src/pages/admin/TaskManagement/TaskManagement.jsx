@@ -270,6 +270,22 @@ const TaskManagement = () => {
 
       {/* Tasks List */}
       <div className="app-surface overflow-hidden">
+        <div
+          className="px-4 py-3 d-flex align-items-center justify-content-between"
+          style={{ borderBottom: '1px solid var(--border-subtle)' }}
+        >
+          <h6 className="fw-bold mb-0 text-theme-primary">Assigned Tasks ({filteredTasks.length})</h6>
+          <button
+            type="button"
+            onClick={loadData}
+            disabled={loading}
+            className="btn app-btn-outline btn-sm px-2 py-1 d-inline-flex align-items-center gap-1"
+            title="Refresh tasks list"
+          >
+            <i className="bi bi-arrow-clockwise"></i>
+            <span className="d-none d-sm-inline small">Refresh</span>
+          </button>
+        </div>
         <div className="table-responsive">
           <table className="table app-table align-middle mb-0">
             <thead>

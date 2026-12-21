@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
@@ -35,46 +35,48 @@ const EmployeeReports = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [taskSearch, setTaskSearch] = useState('');
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        const { data: empData } = await supabase
-          .from('employees')
-          .select('*')
-          .eq('id', user.id)
-          .maybeSingle();
+  const fetchData = useCallback(async () => {
+    if (!user?.id) return;
+    setLoading(true);
+    try {
+      const { data: empData } = await supabase
+        .from('employees')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
 
-        if (!empData) {
-          signOut();
-          navigate('/?error=deactivated#login-section');
-          return;
-        }
-
-        setEmployeeInfo(empData);
-
-        const { data, error } = await supabase
-          .from('attendance')
-          .select('*')
-          .eq('employee_id', user.id)
-          .order('date', { ascending: false });
-
-        if (error) throw error;
-        setHistory(data || []);
-
-        const { tasks: empTasks } = await fetchEmployeeTasks(user.id);
-        setTasks(empTasks || []);
-      } catch (err) {
-        console.error('Error fetching report data:', err);
-      } finally {
-        setLoading(false);
+      if (!empData) {
+        signOut();
+        navigate('/?error=deactivated#login-section');
+        return;
       }
-    };
 
-    if (user?.id) {
-      fetchData();
+      setEmployeeInfo(empData);
+
+      const { data, error } = await supabase
+        .from('attendance')
+        .select('*')
+        .eq('employee_id', user.id)
+        .order('date', { ascending: false });
+
+      if (error) throw error;
+      setHistory(data || []);
+
+      const { tasks: empTasks } = await fetchEmployeeTasks(user.id);
+      setTasks(empTasks || []);
+    } catch (err) {
+      console.error('Error fetching report data:', err);
+    } finally {
+      setLoading(false);
     }
-  }, [user?.id, navigate, signOut]);
+  }, [user, navigate, signOut]);
+
+  useEffect(() => {
+    const init = async () => {
+      await fetchData();
+    };
+    init();
+  }, [fetchData]);
 
   const switchTab = (tab) => {
     setActiveTab(tab);
@@ -279,6 +281,22 @@ const EmployeeReports = () => {
 
           {/* Attendance Table */}
           <div className="app-surface overflow-hidden">
+            <div
+              className="px-4 py-3 d-flex align-items-center justify-content-between"
+              style={{ borderBottom: '1px solid var(--border-subtle)' }}
+            >
+              <h6 className="fw-bold mb-0 text-theme-primary">Attendance History ({filteredRecords.length})</h6>
+              <button
+                type="button"
+                onClick={fetchData}
+                disabled={loading}
+                className="btn app-btn-outline btn-sm px-2 py-1 d-inline-flex align-items-center gap-1"
+                title="Refresh attendance history"
+              >
+                <i className="bi bi-arrow-clockwise"></i>
+                <span className="d-none d-sm-inline small">Refresh</span>
+              </button>
+            </div>
             <div className="table-responsive">
               <table className="table app-table align-middle mb-0">
                 <thead>
@@ -340,10 +358,23 @@ const EmployeeReports = () => {
                         <td>
                           <span
                             className={`badge rounded-pill px-3 py-1 d-inline-flex align-items-center gap-1 ${
-                              rec.status === 'Present' ? 'app-badge-success' : 'app-badge-danger'
+                              rec.status === 'Present'
+                                ? 'app-badge-success'
+                                : rec.status === 'Late'
+                                ? 'app-badge-warning'
+                                : 'app-badge-danger'
                             }`}
                           >
-                            <i className={`bi ${rec.status === 'Present' ? 'bi-person-check' : 'bi-person-x'}`} style={{ fontSize: '12px' }}></i>
+                            <i
+                              className={`bi ${
+                                rec.status === 'Present'
+                                  ? 'bi-person-check'
+                                  : rec.status === 'Late'
+                                  ? 'bi-clock-history'
+                                  : 'bi-person-x'
+                              }`}
+                              style={{ fontSize: '12px' }}
+                            ></i>
                             <span>{rec.status}</span>
                           </span>
                         </td>
@@ -430,6 +461,22 @@ const EmployeeReports = () => {
 
           {/* Completed Tasks Table */}
           <div className="app-surface overflow-hidden">
+            <div
+              className="px-4 py-3 d-flex align-items-center justify-content-between"
+              style={{ borderBottom: '1px solid var(--border-subtle)' }}
+            >
+              <h6 className="fw-bold mb-0 text-theme-primary">Tasks I Completed ({filteredCompletedTasks.length})</h6>
+              <button
+                type="button"
+                onClick={fetchData}
+                disabled={loading}
+                className="btn app-btn-outline btn-sm px-2 py-1 d-inline-flex align-items-center gap-1"
+                title="Refresh completed tasks"
+              >
+                <i className="bi bi-arrow-clockwise"></i>
+                <span className="d-none d-sm-inline small">Refresh</span>
+              </button>
+            </div>
             <div className="table-responsive">
               <table className="table app-table align-middle mb-0">
                 <thead>

@@ -75,33 +75,37 @@ const EmployeeAttendance = () => {
     setCameraActive(false);
   };
 
+  const refreshEmployeeData = async () => {
+    const { data } = await supabase
+      .from('employees')
+      .select('*')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (!data) {
+      signOut();
+      navigate('/?error=deactivated#login-section');
+      return null;
+    }
+
+    setEmployeeInfo(data);
+
+    const today = new Date().toISOString().split('T')[0];
+    const { data: attData } = await supabase
+      .from('attendance')
+      .select('id, status')
+      .eq('employee_id', user.id)
+      .eq('date', today)
+      .maybeSingle();
+
+    setAlreadyMarked(!!attData);
+    return data;
+  };
+
   useEffect(() => {
     const init = async () => {
       setLoadingData(true);
-
-      const { data } = await supabase
-        .from('employees')
-        .select('*')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      if (!data) {
-        signOut();
-        navigate('/?error=deactivated#login-section');
-        return;
-      }
-
-      setEmployeeInfo(data);
-
-      const today = new Date().toISOString().split('T')[0];
-      const { data: attData } = await supabase
-        .from('attendance')
-        .select('id')
-        .eq('employee_id', user.id)
-        .eq('date', today)
-        .maybeSingle();
-      if (attData) setAlreadyMarked(true);
-
+      await refreshEmployeeData();
       setLoadingData(false);
 
       const loaded = await loadModels();
@@ -111,6 +115,7 @@ const EmployeeAttendance = () => {
 
     init();
     return () => stopVideo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id, navigate, signOut]);
 
   const getInitials = (name) => {
@@ -124,17 +129,23 @@ const EmployeeAttendance = () => {
       .slice(0, 2);
   };
 
+  const isLateForShift = () => {
+    if (!employeeInfo?.attendance_end_time) return false;
+    const now = new Date();
+    const currentMins = now.getHours() * 60 + now.getMinutes();
+    const [eh, em] = employeeInfo.attendance_end_time.split(':').map(Number);
+    if (Number.isNaN(eh) || Number.isNaN(em)) return false;
+    return currentMins > eh * 60 + em;
+  };
+
   const isWithinTimeRange = () => {
-    if (!employeeInfo?.attendance_start_time || !employeeInfo?.attendance_end_time) return true;
+    if (!employeeInfo?.attendance_start_time) return true;
     const now = new Date();
     const current = now.getHours() * 60 + now.getMinutes();
     const [sh, sm] = employeeInfo.attendance_start_time.split(':').map(Number);
-    const [eh, em] = employeeInfo.attendance_end_time.split(':').map(Number);
-
     const startMins = sh * 60 + sm - 240;
-    const endMins = eh * 60 + em + 240;
-
-    return current >= startMins && current <= endMins;
+    // Allow marking after end time so late attendance can be recorded as 'Late'
+    return current >= startMins;
   };
 
   const handleRegisterFace = async () => {
@@ -193,11 +204,7 @@ const EmployeeAttendance = () => {
         throw new Error('Update had no effect. Check if face_image and face_descriptor columns exist in your Supabase employees table.');
       }
 
-      setEmployeeInfo((prev) => ({
-        ...prev,
-        face_descriptor: Array.from(descriptor),
-        face_image: faceImage,
-      }));
+      await refreshEmployeeData();
       setRegisterSuccess(true);
       stopVideo();
     } catch (err) {
@@ -243,12 +250,14 @@ const EmployeeAttendance = () => {
         );
       }
 
+      const attendanceStatus = isLateForShift() ? 'Late' : 'Present';
+
       const { error: insertError } = await supabase.from('attendance').insert([
         {
           employee_id: user.id,
           date: new Date().toISOString().split('T')[0],
           login_time: new Date().toISOString(),
-          status: 'Present',
+          status: attendanceStatus,
         },
       ]);
 
@@ -257,6 +266,7 @@ const EmployeeAttendance = () => {
         throw insertError;
       }
 
+      await refreshEmployeeData();
       setAttendSuccess(true);
       setAlreadyMarked(true);
       stopVideo();
@@ -326,23 +336,41 @@ const EmployeeAttendance = () => {
           </span>
         </div>
 
-        <div className="segmented-tabs" style={{ minWidth: '280px' }}>
+        <div className="d-flex align-items-center gap-2">
           <button
             type="button"
-            onClick={() => setSearchParams({ mode: 'attendance' }, { replace: true })}
-            className={`segmented-tab-btn py-2 px-3 ${activeMode === 'attendance' ? 'active' : ''}`}
-            style={{ fontSize: '13px' }}
+            onClick={refreshEmployeeData}
+            className="btn app-btn-outline btn-sm px-2 py-2"
+            title="Refresh face & attendance status"
           >
-            <i className="bi bi-person-check me-1"></i>Mark Attendance
+            <i className="bi bi-arrow-clockwise"></i>
           </button>
-          <button
-            type="button"
-            onClick={() => setSearchParams({ mode: 'register' }, { replace: true })}
-            className={`segmented-tab-btn py-2 px-3 ${activeMode === 'register' ? 'active' : ''}`}
-            style={{ fontSize: '13px' }}
-          >
-            <i className="bi bi-camera me-1"></i>{faceRegistered ? 'Update Face' : 'Register Face'}
-          </button>
+          <div className="segmented-tabs" style={{ minWidth: '280px' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setRegisterSuccess(false);
+                setRegisterError(null);
+                setSearchParams({ mode: 'attendance' }, { replace: true });
+              }}
+              className={`segmented-tab-btn py-2 px-3 ${activeMode === 'attendance' ? 'active' : ''}`}
+              style={{ fontSize: '13px' }}
+            >
+              <i className="bi bi-person-check me-1"></i>Mark Attendance
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAttendError(null);
+                setRegisterSuccess(false);
+                setSearchParams({ mode: 'register' }, { replace: true });
+              }}
+              className={`segmented-tab-btn py-2 px-3 ${activeMode === 'register' ? 'active' : ''}`}
+              style={{ fontSize: '13px' }}
+            >
+              <i className="bi bi-camera me-1"></i>{faceRegistered ? 'Update Face' : 'Register Face'}
+            </button>
+          </div>
         </div>
       </div>
 
