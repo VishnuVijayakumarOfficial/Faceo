@@ -160,11 +160,9 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
   const [meetDesc, setMeetDesc] = useState('');
   const [meetStart, setMeetStart] = useState(defaults.startStr);
   const [meetEnd, setMeetEnd] = useState(defaults.endStr);
-  const [meetAttendees, setMeetAttendees] = useState('');
-  const [meetCustomUrl, setMeetCustomUrl] = useState('');
   const [employees, setEmployees] = useState([]);
-  const [inviteScope, setInviteScope] = useState('all'); // 'all' | 'selected'
   const [selectedEmpIds, setSelectedEmpIds] = useState([]);
+  const [emailDropdownOpen, setEmailDropdownOpen] = useState(false);
   const [submittingMeet, setSubmittingMeet] = useState(false);
 
   // Reminder Form
@@ -225,31 +223,42 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
     );
   };
 
+  const selectAllEmployees = () => {
+    setSelectedEmpIds(employees.map((emp) => emp.id));
+  };
+
+  const clearSelectedEmployees = () => {
+    setSelectedEmpIds([]);
+  };
+
   const handleScheduleMeet = async (e) => {
     e.preventDefault();
-    if (!meetTitle.trim()) return;
+    if (!meetTitle.trim() || !meetStart || !meetEnd) {
+      toast.error('Please fill in Meeting Title, Start, and End time.');
+      return;
+    }
 
-    if (isManager && inviteScope === 'selected' && selectedEmpIds.length === 0) {
-      toast.error('Please select at least one employee for this meeting.');
+    if (new Date(meetEnd).getTime() <= new Date(meetStart).getTime()) {
+      toast.error('End time must be after Start time.');
+      return;
+    }
+
+    if (isManager && selectedEmpIds.length === 0) {
+      toast.error('Please select at least one employee email ID.');
       return;
     }
 
     setSubmittingMeet(true);
 
     const targetEmployees = isManager
-      ? inviteScope === 'all'
-        ? employees
-        : employees.filter((emp) => selectedEmpIds.includes(emp.id))
+      ? employees.filter((emp) => selectedEmpIds.includes(emp.id))
       : [];
 
-    const extraEmails = meetAttendees
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
     const combinedAttendees = Array.from(
-      new Set([...targetEmployees.map((emp) => emp.email).filter(Boolean), ...extraEmails])
+      new Set(targetEmployees.map((emp) => emp.email).filter(Boolean))
     );
+
+    const isAllSelected = isManager && employees.length > 0 && selectedEmpIds.length === employees.length;
 
     try {
       const result = await scheduleMeetingWithMcp({
@@ -258,11 +267,10 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
         startIso: new Date(meetStart).toISOString(),
         endIso: new Date(meetEnd).toISOString(),
         attendees: combinedAttendees,
-        audience: isManager ? (inviteScope === 'all' ? 'all' : 'selected') : 'employee',
+        audience: isManager ? (isAllSelected ? 'all' : 'selected') : 'employee',
         employeeId: isManager ? null : user?.id,
         invitedEmployeeIds: targetEmployees.map((emp) => emp.id),
         invitedNames: targetEmployees.map((emp) => emp.name),
-        customMeetUrl: meetCustomUrl,
         createdByName: user?.user_metadata?.full_name || user?.email || (isManager ? 'Admin' : 'Employee'),
         mcpConfig: getMcpConfig(),
       });
@@ -270,13 +278,12 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
       setItems((prev) => [result.item, ...prev]);
       setTableMissing(result.tableMissing);
       setMeetDesc('');
-      setMeetCustomUrl('');
       setSelectedEmpIds([]);
-      setMeetAttendees('');
+      setEmailDropdownOpen(false);
       toast.success(
         result.deliveryMode === 'live_google_api'
-          ? 'Created live Google Calendar & shared Meet invite via MCP!'
-          : 'Meeting scheduled! Selected employees share the same Meet link & will get a pop-up alert.'
+          ? 'Created live Google Calendar & auto-generated Meet link via MCP!'
+          : 'Meeting scheduled! Shared Google Meet link generated & selected employees will be alerted.'
       );
     } catch (err) {
       toast.error(err.message || 'Could not schedule meeting');
@@ -454,7 +461,9 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
               </h6>
 
               <div className="mb-3">
-                <label className="form-label small fw-bold text-theme-secondary">Meeting Title</label>
+                <label className="form-label small fw-bold text-theme-secondary">
+                  Meeting Title <span className="text-danger">*</span>
+                </label>
                 <input
                   required
                   value={meetTitle}
@@ -466,7 +475,9 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
 
               <div className="row g-2 mb-3">
                 <div className="col-sm-6">
-                  <label className="form-label small fw-bold text-theme-secondary">Start</label>
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    Start <span className="text-danger">*</span>
+                  </label>
                   <input
                     type="datetime-local"
                     required
@@ -476,7 +487,9 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
                   />
                 </div>
                 <div className="col-sm-6">
-                  <label className="form-label small fw-bold text-theme-secondary">End</label>
+                  <label className="form-label small fw-bold text-theme-secondary">
+                    End <span className="text-danger">*</span>
+                  </label>
                   <input
                     type="datetime-local"
                     required
@@ -488,67 +501,109 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
               </div>
 
               {isManager && (
-                <div className="mb-3">
+                <div className="mb-3 position-relative">
                   <label className="form-label small fw-bold text-theme-secondary d-block">
-                    Select Employees to Connect
+                    Employee Email IDs <span className="text-danger">*</span>
                   </label>
-                  <div className="segmented-tabs mb-2">
-                    <button
-                      type="button"
-                      onClick={() => setInviteScope('all')}
-                      className={`segmented-tab-btn py-1 px-2 ${inviteScope === 'all' ? 'active' : ''}`}
-                      style={{ fontSize: '12px' }}
-                    >
-                      All Employees ({employees.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setInviteScope('selected')}
-                      className={`segmented-tab-btn py-1 px-2 ${inviteScope === 'selected' ? 'active' : ''}`}
-                      style={{ fontSize: '12px' }}
-                    >
-                      Choose Specific ({selectedEmpIds.length})
-                    </button>
-                  </div>
 
-                  {inviteScope === 'selected' && (
+                  <button
+                    type="button"
+                    onClick={() => setEmailDropdownOpen((prev) => !prev)}
+                    className="form-select app-select py-2 text-start d-flex align-items-center justify-content-between"
+                  >
+                    <span className={selectedEmpIds.length === 0 ? 'text-theme-muted' : 'text-theme-primary fw-medium'}>
+                      {selectedEmpIds.length === 0
+                        ? 'Select employee email IDs...'
+                        : `${selectedEmpIds.length} employee email(s) selected`}
+                    </span>
+                  </button>
+
+                  {emailDropdownOpen && (
                     <div
-                      className="rounded-3 p-2 d-flex flex-column gap-1"
+                      className="rounded-3 p-2 mt-1 shadow-sm"
                       style={{
-                        maxHeight: '150px',
+                        maxHeight: '200px',
                         overflowY: 'auto',
                         backgroundColor: 'var(--bg-surface)',
-                        border: '1px solid var(--border-subtle)',
+                        border: '1px solid var(--border-strong)',
+                        position: 'relative',
+                        zIndex: 20,
                       }}
                     >
+                      <div className="d-flex justify-content-between align-items-center px-2 pb-2 mb-1" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                        <button
+                          type="button"
+                          onClick={selectAllEmployees}
+                          className="btn btn-link btn-sm p-0 text-brand text-decoration-none fw-semibold"
+                          style={{ fontSize: '12px' }}
+                        >
+                          Select All ({employees.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={clearSelectedEmployees}
+                          className="btn btn-link btn-sm p-0 text-theme-muted text-decoration-none"
+                          style={{ fontSize: '12px' }}
+                        >
+                          Clear
+                        </button>
+                      </div>
+
                       {employees.length === 0 ? (
-                        <small className="text-theme-muted p-2">No employees registered yet.</small>
+                        <small className="text-theme-muted d-block p-2">No employees registered yet.</small>
                       ) : (
                         employees.map((emp) => {
                           const checked = selectedEmpIds.includes(emp.id);
                           return (
                             <label
                               key={emp.id}
-                              className="d-flex align-items-center justify-content-between gap-2 px-2 py-1 rounded-2 small mb-0"
+                              className="d-flex align-items-center gap-2 px-2 py-2 rounded-2 small mb-1"
                               style={{
                                 cursor: 'pointer',
                                 backgroundColor: checked ? 'var(--brand-soft)' : 'transparent',
                               }}
                             >
-                              <span className="d-flex align-items-center gap-2 text-truncate">
-                                <input
-                                  type="checkbox"
-                                  className="form-check-input mt-0"
-                                  checked={checked}
-                                  onChange={() => toggleEmployeeSelection(emp.id)}
-                                />
-                                <span className="fw-medium text-theme-primary text-truncate">{emp.name}</span>
-                              </span>
-                              <small className="text-theme-muted flex-shrink-0">{emp.department || ''}</small>
+                              <input
+                                type="checkbox"
+                                className="form-check-input mt-0 flex-shrink-0"
+                                checked={checked}
+                                onChange={() => toggleEmployeeSelection(emp.id)}
+                              />
+                              <div className="min-w-0">
+                                <div className="fw-semibold text-theme-primary text-truncate">{emp.email}</div>
+                                <div className="text-theme-muted text-truncate" style={{ fontSize: '11px' }}>
+                                  {emp.name}{emp.department ? ` • ${emp.department}` : ''}
+                                </div>
+                              </div>
                             </label>
                           );
                         })
                       )}
+                    </div>
+                  )}
+
+                  {selectedEmpIds.length > 0 && (
+                    <div className="d-flex flex-wrap gap-1 mt-2">
+                      {employees
+                        .filter((emp) => selectedEmpIds.includes(emp.id))
+                        .map((emp) => (
+                          <span
+                            key={emp.id}
+                            className="badge rounded-pill app-badge-brand d-inline-flex align-items-center gap-1 px-2 py-1"
+                            style={{ fontSize: '11px' }}
+                          >
+                            <span>{emp.email}</span>
+                            <button
+                              type="button"
+                              onClick={() => toggleEmployeeSelection(emp.id)}
+                              className="btn btn-link p-0 text-brand border-0 lh-1"
+                              style={{ fontSize: '12px' }}
+                              aria-label={`Remove ${emp.email}`}
+                            >
+                              &times;
+                            </button>
+                          </span>
+                        ))}
                     </div>
                   )}
                 </div>
@@ -556,35 +611,20 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
 
               <div className="mb-3">
                 <label className="form-label small fw-bold text-theme-secondary">
-                  Shared Google Meet Link <span className="fw-normal text-theme-muted">(optional)</span>
+                  Agenda / Notes
                 </label>
-                <input
-                  type="url"
-                  value={meetCustomUrl}
-                  onChange={(e) => setMeetCustomUrl(e.target.value)}
-                  className="form-control app-input py-2"
-                  placeholder="https://meet.google.com/abc-defg-hij (auto if blank)"
-                />
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label small fw-bold text-theme-secondary">Extra Attendee Emails (comma-separated)</label>
-                <input
-                  value={meetAttendees}
-                  onChange={(e) => setMeetAttendees(e.target.value)}
-                  className="form-control app-input py-2"
-                  placeholder="guest@company.com"
-                />
-              </div>
-
-              <div className="mb-4">
-                <label className="form-label small fw-bold text-theme-secondary">Agenda / Notes</label>
-                <input
+                <textarea
+                  rows="2"
                   value={meetDesc}
                   onChange={(e) => setMeetDesc(e.target.value)}
                   className="form-control app-input py-2"
                   placeholder="Discuss daily attendance & task blockers"
                 />
+              </div>
+
+              <div className="small text-theme-muted mb-3 d-flex align-items-center gap-1" style={{ fontSize: '11.5px' }}>
+                <i className="bi bi-camera-video text-brand"></i>
+                <span>Google Meet link will be generated automatically for all selected attendees.</span>
               </div>
 
               <button type="submit" disabled={submittingMeet} className="btn app-btn-primary w-100 py-2">
