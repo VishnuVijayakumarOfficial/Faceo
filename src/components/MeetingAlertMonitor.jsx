@@ -177,16 +177,29 @@ const MeetingAlertMonitor = () => {
         </div>
 
         <div className="d-flex flex-column flex-sm-row gap-2 justify-content-center">
-          <a
-            href={activeAlert.meet_url}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => setActiveAlert(null)}
-            className="btn app-btn-primary px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2"
-          >
-            <i className="bi bi-box-arrow-up-right"></i>
-            <span>Join Google Meet</span>
-          </a>
+          {activeAlert.meet_url ? (
+            <a
+              href={activeAlert.meet_url}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setActiveAlert(null)}
+              className="btn app-btn-primary px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2"
+            >
+              <i className="bi bi-box-arrow-up-right"></i>
+              <span>Join Google Meet</span>
+            </a>
+          ) : activeAlert.calendar_url ? (
+            <a
+              href={activeAlert.calendar_url}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setActiveAlert(null)}
+              className="btn app-btn-primary px-4 py-2 d-inline-flex align-items-center justify-content-center gap-2"
+            >
+              <i className="bi bi-calendar-event"></i>
+              <span>Open Google Calendar</span>
+            </a>
+          ) : null}
           <button
             type="button"
             onClick={() => setActiveAlert(null)}

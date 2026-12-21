@@ -8,6 +8,7 @@ import {
   scheduleMeetingWithMcp,
   createReminderWithMcp,
   toggleWorkspaceReminder,
+  updateMeetingMeetUrl,
   removeWorkspaceItem,
 } from '../utils/googleWorkspaceMcpClient';
 
@@ -164,6 +165,9 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
   const [selectedEmpIds, setSelectedEmpIds] = useState([]);
   const [emailDropdownOpen, setEmailDropdownOpen] = useState(false);
   const [submittingMeet, setSubmittingMeet] = useState(false);
+  const [editingMeetId, setEditingMeetId] = useState(null);
+  const [meetLinkDraft, setMeetLinkDraft] = useState('');
+  const [savingMeetLink, setSavingMeetLink] = useState(false);
 
   // Reminder Form
   const [remTitle, setRemTitle] = useState('');
@@ -281,9 +285,9 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
       setSelectedEmpIds([]);
       setEmailDropdownOpen(false);
       toast.success(
-        result.deliveryMode === 'live_google_api'
-          ? 'Created live Google Calendar & auto-generated Meet link via MCP!'
-          : 'Meeting scheduled! Shared Google Meet link generated & selected employees will be alerted.'
+        result.item?.meet_url
+          ? 'Created live Google Calendar & Meet event!'
+          : 'Event created! Click Calendar to generate a real Meet link, then paste it on the card.'
       );
     } catch (err) {
       toast.error(err.message || 'Could not schedule meeting');
@@ -380,6 +384,26 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
       }
     } catch {
       toast.error('Could not request notification permission.');
+    }
+  };
+
+  const handleSaveRealMeetLink = async (meetingId) => {
+    const trimmed = meetLinkDraft.trim();
+    if (!trimmed || !/^https?:\/\//i.test(trimmed)) {
+      toast.error('Please paste a valid Google Meet link starting with https://');
+      return;
+    }
+    setSavingMeetLink(true);
+    try {
+      const updated = await updateMeetingMeetUrl(meetingId, trimmed);
+      setItems((prev) => prev.map((item) => (item.id === meetingId ? updated : item)));
+      setEditingMeetId(null);
+      setMeetLinkDraft('');
+      toast.success('Real Google Meet link saved for all invited employees!');
+    } catch (err) {
+      toast.error(err.message || 'Could not save Meet link');
+    } finally {
+      setSavingMeetLink(false);
     }
   };
 
@@ -623,8 +647,8 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
               </div>
 
               <div className="small text-theme-muted mb-3 d-flex align-items-center gap-1" style={{ fontSize: '11.5px' }}>
-                <i className="bi bi-camera-video text-brand"></i>
-                <span>Google Meet link will be generated automatically for all selected attendees.</span>
+                <i className="bi bi-calendar-event text-brand"></i>
+                <span>Google Calendar opens with all selected emails pre-filled so you can attach a real Meet link.</span>
               </div>
 
               <button type="submit" disabled={submittingMeet} className="btn app-btn-primary w-100 py-2">
@@ -671,47 +695,102 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
                       </div>
                     </div>
 
-                    <div className="d-flex flex-wrap align-items-center gap-2">
-                      <a
-                        href={m.meet_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn app-btn-primary btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
-                      >
-                        <i className="bi bi-camera-video-fill"></i>
-                        <span>Join Meet</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(m.meet_url || '');
-                          toast.success('Shared Meet link copied!');
-                        }}
-                        className="btn app-btn-outline btn-sm px-2 py-2"
-                        title="Copy shared Google Meet link"
-                      >
-                        <i className="bi bi-link-45deg"></i>
-                      </button>
-                      {m.calendar_url && (
-                        <a
-                          href={m.calendar_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn app-btn-outline btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
+                    <div className="d-flex flex-column gap-2 w-100">
+                      <div className="d-flex flex-wrap align-items-center gap-2 justify-content-md-end">
+                        {m.meet_url ? (
+                          <>
+                            <a
+                              href={m.meet_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn app-btn-primary btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
+                            >
+                              <i className="bi bi-camera-video-fill"></i>
+                              <span>Join Meet</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(m.meet_url);
+                                toast.success('Shared Meet link copied!');
+                              }}
+                              className="btn app-btn-outline btn-sm px-2 py-2"
+                              title="Copy shared Google Meet link"
+                            >
+                              <i className="bi bi-link-45deg"></i>
+                            </button>
+                          </>
+                        ) : isManager ? (
+                          <>
+                            <a
+                              href="https://meet.google.com/new"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn app-btn-soft btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
+                              title="Create a real Google Meet room and paste the link here"
+                            >
+                              <i className="bi bi-plus-circle"></i>
+                              <span>Create Meet</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMeetId(editingMeetId === m.id ? null : m.id);
+                                setMeetLinkDraft('');
+                              }}
+                              className="btn app-btn-primary btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
+                            >
+                              <i className="bi bi-link-45deg"></i>
+                              <span>Add Meet Link</span>
+                            </button>
+                          </>
+                        ) : (
+                          <span className="badge rounded-pill app-badge-warning px-3 py-2" style={{ fontSize: '11px' }}>
+                            <i className="bi bi-hourglass-split me-1"></i>
+                            Awaiting Host Link
+                          </span>
+                        )}
+                        {m.calendar_url && (
+                          <a
+                            href={m.calendar_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn app-btn-outline btn-sm px-3 py-2 d-inline-flex align-items-center gap-1"
+                          >
+                            <i className="bi bi-calendar-event"></i>
+                            <span>Calendar</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteItem(m.id)}
+                          className="btn btn-sm px-2 py-2"
+                          style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)', border: 'none', borderRadius: '10px' }}
+                          title="Delete meeting"
                         >
-                          <i className="bi bi-calendar-event"></i>
-                          <span>Calendar</span>
-                        </a>
+                          <i className="bi bi-trash"></i>
+                        </button>
+                      </div>
+
+                      {isManager && editingMeetId === m.id && (
+                        <div className="d-flex gap-2 mt-1">
+                          <input
+                            type="url"
+                            value={meetLinkDraft}
+                            onChange={(e) => setMeetLinkDraft(e.target.value)}
+                            placeholder="Paste real Google Meet URL (https://meet.google.com/...)"
+                            className="form-control form-control-sm app-input py-2"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingMeetLink}
+                            onClick={() => handleSaveRealMeetLink(m.id)}
+                            className="btn app-btn-primary btn-sm px-3 flex-shrink-0"
+                          >
+                            {savingMeetLink ? 'Saving...' : 'Save'}
+                          </button>
+                        </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteItem(m.id)}
-                        className="btn btn-sm px-2 py-2"
-                        style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)', border: 'none', borderRadius: '10px' }}
-                        title="Delete meeting"
-                      >
-                        <i className="bi bi-trash"></i>
-                      </button>
                     </div>
                   </div>
                 ))

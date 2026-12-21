@@ -52,13 +52,6 @@ const isMissingColumnError = (error) => {
   return error.code === '42703' || error.code === 'PGRST204' || msg.includes('column');
 };
 
-const generateSharedMeetUrl = () => {
-  const chars = 'abcdefghijklmnopqrstuvwxyz';
-  const seg = (len) =>
-    Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
-  return `https://meet.google.com/${seg(3)}-${seg(4)}-${seg(3)}`;
-};
-
 export const getMcpConfig = () => {
   try {
     const raw = localStorage.getItem(MCP_CONFIG_KEY);
@@ -97,18 +90,22 @@ export const buildGoogleCalendarTemplateUrl = ({
   startIso,
   endIso,
   location,
+  attendees = [],
 }) => {
   const fmt = (iso) =>
     new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: title || 'FARAI Team Sync',
+    text: title || 'FAIRAI Team Sync',
     details: description || 'Scheduled via FARAI Google Workspace MCP Hub',
   });
   if (startIso && endIso) {
     params.set('dates', `${fmt(startIso)}/${fmt(endIso)}`);
   }
   if (location) params.set('location', location);
+  if (Array.isArray(attendees) && attendees.length > 0) {
+    params.set('add', attendees.filter(Boolean).join(','));
+  }
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 };
 
@@ -289,6 +286,7 @@ export const scheduleMeetingWithMcp = async ({
     startIso,
     endIso,
     location: cleanCustomMeet || undefined,
+    attendees,
   });
 
   let mcpResult = null;
@@ -312,8 +310,9 @@ export const scheduleMeetingWithMcp = async ({
   }
 
   const finalCalendarUrl = mcpResult?.htmlLink || mcpResult?.calendarUrl || calendarFallbackUrl;
-  // Always ensure ONE shared Meet URL so every invited employee joins the exact same room
-  const finalMeetUrl = cleanCustomMeet || mcpResult?.meetLink || generateSharedMeetUrl();
+  // Never generate fake random Meet codes — only store a real Google Meet URL
+  // returned by MCP (live Google Calendar API) or saved by the admin from Calendar.
+  const finalMeetUrl = cleanCustomMeet || mcpResult?.meetLink || null;
 
   const record = {
     id: crypto.randomUUID(),
@@ -407,6 +406,28 @@ export const toggleWorkspaceReminder = async (item) => {
     throw error;
   }
   return data;
+};
+
+export const updateMeetingMeetUrl = async (meetingId, meetUrl) => {
+  const cleanUrl = (meetUrl || '').trim();
+  const { data, error } = await supabase
+    .from('workspace_events')
+    .update({ meet_url: cleanUrl || null })
+    .eq('id', meetingId)
+    .select()
+    .single();
+
+  if (error) {
+    if (isMissingWorkspaceTable(error)) {
+      const all = readLocalItems();
+      const updatedList = all.map((i) => (i.id === meetingId ? { ...i, meet_url: cleanUrl || null } : i));
+      writeLocalItems(updatedList);
+      const found = updatedList.find((i) => i.id === meetingId);
+      return mergeWorkspaceMeta(found || { id: meetingId, meet_url: cleanUrl || null });
+    }
+    throw error;
+  }
+  return mergeWorkspaceMeta(data);
 };
 
 export const removeWorkspaceItem = async (itemId) => {
