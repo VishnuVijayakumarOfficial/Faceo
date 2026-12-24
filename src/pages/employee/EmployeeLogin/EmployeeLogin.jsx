@@ -37,7 +37,13 @@ const EmployeeLogin = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('error') === 'deactivated') {
+      return '404 — This account is not available';
+    }
+    return '';
+  });
   const [siteOptions, setSiteOptions] = useState([]);
   const navigate = useNavigate();
 

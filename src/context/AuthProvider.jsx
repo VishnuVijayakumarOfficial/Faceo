@@ -101,6 +101,21 @@ export const AuthProvider = ({ children }) => {
 
     const matches = Array.isArray(data) ? data : data ? [data] : [];
     if (matches.length === 0) {
+      let wasDeleted = false;
+      try {
+        const raw = localStorage.getItem('farai_deleted_employees_v1');
+        const deleted = raw ? JSON.parse(raw) : [];
+        wasDeleted = Array.isArray(deleted) && deleted.some(
+          (d) =>
+            d.email?.toLowerCase() === cleanEmail.toLowerCase() ||
+            (d.employee_id && d.employee_id.toLowerCase() === cleanEmail.toLowerCase())
+        );
+      } catch {
+        // Ignore storage errors
+      }
+      if (wasDeleted) {
+        throw new Error('404 — This account is not available');
+      }
       throw new Error('Invalid employee email or password');
     }
 

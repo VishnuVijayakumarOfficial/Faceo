@@ -170,7 +170,7 @@ const Home = () => {
   const [error, setError] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('error') === 'deactivated') {
-      return 'Your account has been deleted or deactivated by the admin.';
+      return '404 — This account is not available';
     }
     return null;
   });

@@ -157,6 +157,16 @@ const EmployeeManagement = () => {
       const { error } = await supabase.from('employees').insert([payload]);
 
       if (!error) {
+        try {
+          const raw = localStorage.getItem('farai_deleted_employees_v1');
+          const deleted = raw ? JSON.parse(raw) : [];
+          const filtered = deleted.filter(
+            (d) => d.email?.toLowerCase() !== trimmedData.email.toLowerCase()
+          );
+          localStorage.setItem('farai_deleted_employees_v1', JSON.stringify(filtered));
+        } catch {
+          // Ignore storage errors
+        }
         setIsModalOpen(false);
         fetchEmployees();
         resetForm();
@@ -191,10 +201,26 @@ const EmployeeManagement = () => {
     if (!window.confirm('Are you sure you want to delete this employee?')) return;
     setLoading(true);
 
+    const targetEmp = employees.find((emp) => emp.id === id);
+
     await supabase.from('attendance').delete().eq('employee_id', id);
 
     const { error } = await supabase.from('employees').delete().eq('id', id);
     if (!error) {
+      if (targetEmp?.email) {
+        try {
+          const raw = localStorage.getItem('farai_deleted_employees_v1');
+          const deleted = raw ? JSON.parse(raw) : [];
+          deleted.push({
+            email: targetEmp.email.toLowerCase(),
+            employee_id: targetEmp.employee_id || '',
+            deleted_at: new Date().toISOString(),
+          });
+          localStorage.setItem('farai_deleted_employees_v1', JSON.stringify(deleted.slice(-200)));
+        } catch {
+          // Ignore storage errors
+        }
+      }
       fetchEmployees();
       toast.success('Employee deleted successfully!');
     } else {
@@ -526,7 +552,7 @@ const EmployeeManagement = () => {
                     className="form-control app-input py-2"
                     value={formData.designation}
                     onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                    placeholder="Software Engineer"
+                    placeholder="Designation"
                   />
                 </div>
                 <div className="col-12">
