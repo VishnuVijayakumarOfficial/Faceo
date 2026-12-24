@@ -203,7 +203,11 @@ const Home = () => {
       }
     } else {
       try {
-        await signInManually(email, password, loginType);
+        const result = await signInManually(email, password, loginType);
+        if (result?.needsSiteSelection) {
+          navigate('/employee/login');
+          return;
+        }
         if (loginType === 'admin') {
           navigate('/admin/dashboard');
         } else {

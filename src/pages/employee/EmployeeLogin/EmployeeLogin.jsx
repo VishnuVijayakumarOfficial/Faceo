@@ -38,9 +38,10 @@ const EmployeeLogin = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [siteOptions, setSiteOptions] = useState([]);
   const navigate = useNavigate();
 
-  const { signInManually } = useAuth();
+  const { signInManually, selectEmployeeAccount } = useAuth();
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 24, restDelta: 0.001 });
 
@@ -50,13 +51,22 @@ const EmployeeLogin = () => {
     setError('');
 
     try {
-      await signInManually(email, password, 'employee');
+      const result = await signInManually(email, password, 'employee');
+      if (result?.needsSiteSelection && Array.isArray(result.accounts)) {
+        setSiteOptions(result.accounts);
+        return;
+      }
       navigate('/employee/dashboard');
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSelectSite = (account) => {
+    selectEmployeeAccount(account);
+    navigate('/employee/dashboard');
   };
 
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -135,7 +145,40 @@ const EmployeeLogin = () => {
                 </p>
               </div>
 
-              <form onSubmit={handleLogin}>
+              {siteOptions.length > 0 ? (
+                <div>
+                  <p className="small text-theme-secondary mb-3 text-center">
+                    This email is registered under multiple company sites. Choose which site to sign into:
+                  </p>
+                  <div className="d-flex flex-column gap-2 mb-3">
+                    {siteOptions.map((acc) => (
+                      <button
+                        key={acc.id}
+                        type="button"
+                        onClick={() => handleSelectSite(acc)}
+                        className="app-surface-soft w-100 p-3 text-start border-0 d-flex align-items-center justify-content-between gap-2"
+                        style={{ borderRadius: '14px' }}
+                      >
+                        <div className="min-w-0">
+                          <div className="fw-bold text-theme-primary text-truncate">{acc.siteName}</div>
+                          <div className="small text-theme-muted">
+                            ID: #{acc.employee_id} • {acc.department || 'General'}
+                          </div>
+                        </div>
+                        <i className="bi bi-arrow-right-circle-fill text-brand fs-5 flex-shrink-0"></i>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSiteOptions([])}
+                    className="btn app-btn-outline w-100 py-2"
+                  >
+                    Back to Login
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleLogin}>
                 <div className="mb-3">
                   <label className="form-label text-theme-secondary small fw-bold">Work Email</label>
                   <div className="position-relative">
@@ -190,16 +233,17 @@ const EmployeeLogin = () => {
                   </div>
                 )}
 
-                <button type="submit" disabled={loading} className="btn app-btn-primary btn-lg w-100">
-                  {loading ? (
-                    <div className="spinner-border spinner-border-sm" role="status">
-                      <span className="visually-hidden">Loading...</span>
-                    </div>
-                  ) : (
-                    'Sign In to Portal'
-                  )}
-                </button>
-              </form>
+                  <button type="submit" disabled={loading} className="btn app-btn-primary btn-lg w-100">
+                    {loading ? (
+                      <div className="spinner-border spinner-border-sm" role="status">
+                        <span className="visually-hidden">Loading...</span>
+                      </div>
+                    ) : (
+                      'Sign In to Portal'
+                    )}
+                  </button>
+                </form>
+              )}
             </div>
 
             <div

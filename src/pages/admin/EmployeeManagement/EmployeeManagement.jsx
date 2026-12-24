@@ -140,6 +140,10 @@ const EmployeeManagement = () => {
         resetForm();
         setEditingId(null);
         toast.success('Employee record updated successfully!');
+      } else if (error.code === '23505') {
+        toast.error(
+          'Duplicate email or Employee ID in database. To allow the same employee across different company sites/admins, run the multi-site SQL migration from README.md in Supabase.'
+        );
       } else {
         toast.error(`Error updating employee: ${error.message}`);
       }
@@ -157,6 +161,10 @@ const EmployeeManagement = () => {
         fetchEmployees();
         resetForm();
         toast.success('Employee record created successfully!');
+      } else if (error.code === '23505') {
+        toast.error(
+          'Duplicate email or Employee ID in database. To allow the same employee across different company sites/admins, run the multi-site SQL migration from README.md in Supabase.'
+        );
       } else {
         toast.error(`Error creating employee: ${error.message}`);
       }

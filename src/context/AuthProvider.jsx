@@ -36,46 +36,103 @@ export const AuthProvider = ({ children }) => {
     setRole(null);
   };
 
+  const selectEmployeeAccount = (empRecord) => {
+    const userData = {
+      id: empRecord.id,
+      email: empRecord.email,
+      admin_id: empRecord.admin_id || null,
+      user_metadata: { full_name: empRecord.name },
+      role: 'employee',
+    };
+    setUser(userData);
+    setRole('employee');
+    localStorage.setItem('custom_auth_user', JSON.stringify(userData));
+    return empRecord;
+  };
+
   const signInManually = async (email, password, expectedRole) => {
+    const cleanEmail = (email || '').trim();
+    const cleanPassword = password || '';
+
+    if (!cleanEmail || !cleanPassword) {
+      throw new Error('Please enter both email and password.');
+    }
+
     if (expectedRole === 'admin') {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('admins')
         .select('*')
-        .eq('email', email)
-        .eq('password', password)
-        .single();
-      
-      if (data) {
-        const userData = { id: data.id, email: data.email, user_metadata: { full_name: data.name }, role: 'admin' };
+        .ilike('email', cleanEmail)
+        .eq('password', cleanPassword)
+        .limit(1);
+
+      if (error) {
+        console.error('Admin login error:', error);
+        throw new Error(error.message || 'Unable to sign in. Please try again.');
+      }
+
+      const admin = Array.isArray(data) ? data[0] : data;
+      if (admin) {
+        const userData = {
+          id: admin.id,
+          email: admin.email,
+          user_metadata: { full_name: admin.name },
+          role: 'admin',
+        };
         setUser(userData);
         setRole('admin');
         localStorage.setItem('custom_auth_user', JSON.stringify(userData));
-        return data;
-      } else {
-        throw new Error('Invalid login credentials');
+        return admin;
       }
-    } else {
-      const { data } = await supabase
-        .from('employees')
-        .select('*')
-        .eq('email', email)
-        .eq('password', password)
-        .single();
-      
-      if (data) {
-        const userData = { id: data.id, email: data.email, user_metadata: { full_name: data.name }, role: 'employee' };
-        setUser(userData);
-        setRole('employee');
-        localStorage.setItem('custom_auth_user', JSON.stringify(userData));
-        return data;
-      } else {
-        throw new Error('Invalid login credentials');
-      }
+      throw new Error('Invalid admin email or password');
     }
+
+    // Employee login: support the SAME email/password working across MULTIPLE admin/company sites
+    const { data, error } = await supabase
+      .from('employees')
+      .select('*')
+      .ilike('email', cleanEmail)
+      .eq('password', cleanPassword);
+
+    if (error) {
+      console.error('Employee login error:', error);
+      throw new Error(error.message || 'Unable to sign in. Please try again.');
+    }
+
+    const matches = Array.isArray(data) ? data : data ? [data] : [];
+    if (matches.length === 0) {
+      throw new Error('Invalid employee email or password');
+    }
+
+    if (matches.length === 1) {
+      return selectEmployeeAccount(matches[0]);
+    }
+
+    // Fetch admin names so the employee can pick which company/site to sign into
+    const adminIds = Array.from(new Set(matches.map((m) => m.admin_id).filter(Boolean)));
+    const adminMap = {};
+    if (adminIds.length > 0) {
+      const { data: adminsData } = await supabase
+        .from('admins')
+        .select('id, name, email')
+        .in('id', adminIds);
+      (adminsData || []).forEach((a) => {
+        adminMap[a.id] = a.name || a.email || 'Company Site';
+      });
+    }
+
+    const enriched = matches.map((emp) => ({
+      ...emp,
+      siteName: adminMap[emp.admin_id] || 'Company Site',
+    }));
+
+    return { needsSiteSelection: true, accounts: enriched };
   };
 
   return (
-    <AuthContext.Provider value={{ user, role, loading, signOut, signInManually }}>
+    <AuthContext.Provider
+      value={{ user, role, loading, signOut, signInManually, selectEmployeeAccount }}
+    >
       {children}
     </AuthContext.Provider>
   );
