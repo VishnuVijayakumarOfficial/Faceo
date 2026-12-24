@@ -1,10 +1,7 @@
 import { NavLink, Link } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
 import BrandLogo from './BrandLogo';
 
 const Sidebar = () => {
-  const { signOut } = useAuth();
-
   const navItems = [
     { icon: 'bi-grid-1x2-fill', label: 'Overview', path: '/admin/dashboard' },
     { icon: 'bi-people-fill', label: 'Employees', path: '/admin/dashboard/employees' },
@@ -62,23 +59,6 @@ const Sidebar = () => {
           </li>
         ))}
       </ul>
-
-      <div className="w-100 pt-3 mt-3" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.1)' }}>
-        <button
-          onClick={signOut}
-          className="btn w-100 d-flex align-items-center justify-content-center justify-content-sm-start gap-2 px-3 py-2 rounded-3"
-          style={{
-            backgroundColor: 'rgba(248, 113, 113, 0.12)',
-            color: '#FCA5A5',
-            border: '1px solid rgba(248, 113, 113, 0.2)',
-            fontWeight: 600,
-            fontSize: '14px',
-          }}
-        >
-          <i className="bi bi-box-arrow-right" style={{ fontSize: '17px' }}></i>
-          <span className="d-none d-sm-inline">Sign Out</span>
-        </button>
-      </div>
     </div>
   );
 };

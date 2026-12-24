@@ -1,3 +1,4 @@
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import BrandLogo from './BrandLogo';
@@ -19,6 +20,18 @@ const EmployeeLayout = ({
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const displayName = employeeInfo?.name || user?.user_metadata?.full_name || 'Employee';
   const isDashboardRoute = location.pathname === '/employee/dashboard';
@@ -147,24 +160,6 @@ const EmployeeLayout = ({
                 );
               })}
             </ul>
-
-            <div className="w-100 pt-3 mt-3" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.1)' }}>
-              <button
-                type="button"
-                onClick={signOut}
-                className="btn w-100 d-flex align-items-center justify-content-center justify-content-sm-start gap-2 px-3 py-2 rounded-3"
-                style={{
-                  backgroundColor: 'rgba(248, 113, 113, 0.12)',
-                  color: '#FCA5A5',
-                  border: '1px solid rgba(248, 113, 113, 0.2)',
-                  fontWeight: 600,
-                  fontSize: '14px',
-                }}
-              >
-                <i className="bi bi-box-arrow-right" style={{ fontSize: '17px' }}></i>
-                <span className="d-none d-sm-inline">Sign Out</span>
-              </button>
-            </div>
           </div>
         </aside>
 
@@ -213,37 +208,79 @@ const EmployeeLayout = ({
               <ThemeToggle />
 
               <div
-                className="d-flex align-items-center ps-2 ps-md-3"
+                ref={profileRef}
+                className="position-relative ps-2 ps-md-3"
                 style={{ borderLeft: '1px solid var(--border-subtle)' }}
               >
-                <div className="d-none d-lg-block text-end me-2">
-                  <p className="mb-0 fw-semibold lh-1 text-theme-primary" style={{ fontSize: '13.5px' }}>
-                    {displayName}
-                  </p>
-                  <small className="text-theme-muted" style={{ fontSize: '11px' }}>
-                    {employeeInfo?.department || 'Employee'}
-                  </small>
-                </div>
-                {employeeInfo?.face_image ? (
-                  <img
-                    src={employeeInfo.face_image}
-                    alt={displayName}
-                    className="rounded-circle object-fit-cover"
-                    style={{ width: '38px', height: '38px', border: '2px solid var(--brand-primary)' }}
-                  />
-                ) : (
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen((prev) => !prev)}
+                  className="btn border-0 p-0 d-flex align-items-center bg-transparent shadow-none"
+                  aria-expanded={profileOpen}
+                  aria-haspopup="menu"
+                >
+                  <div className="d-none d-lg-block text-end me-2">
+                    <p className="mb-0 fw-semibold lh-1 text-theme-primary" style={{ fontSize: '13.5px' }}>
+                      {displayName}
+                    </p>
+                    <small className="text-theme-muted" style={{ fontSize: '11px' }}>
+                      {employeeInfo?.department || 'Employee'}
+                    </small>
+                  </div>
+                  {employeeInfo?.face_image ? (
+                    <img
+                      src={employeeInfo.face_image}
+                      alt={displayName}
+                      className="rounded-circle object-fit-cover"
+                      style={{ width: '38px', height: '38px', border: '2px solid var(--brand-primary)' }}
+                    />
+                  ) : (
+                    <div
+                      className="rounded-circle d-flex align-items-center justify-content-center"
+                      style={{
+                        width: '38px',
+                        height: '38px',
+                        background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
+                        color: '#FFFFFF',
+                        fontWeight: 700,
+                        fontSize: '14px',
+                      }}
+                    >
+                      {displayName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <i className="bi bi-chevron-down ms-2 text-theme-muted small"></i>
+                </button>
+
+                {profileOpen && (
                   <div
-                    className="rounded-circle d-flex align-items-center justify-content-center"
-                    style={{
-                      width: '38px',
-                      height: '38px',
-                      background: 'linear-gradient(135deg, var(--brand-primary), var(--brand-primary-dark))',
-                      color: '#FAF6EE',
-                      fontWeight: 700,
-                      fontSize: '14px',
-                    }}
+                    className="app-surface position-absolute end-0 mt-2 p-2"
+                    style={{ minWidth: '220px', borderRadius: '16px', zIndex: 1050, boxShadow: 'var(--shadow-elevated)' }}
+                    role="menu"
                   >
-                    {displayName.charAt(0).toUpperCase()}
+                    <div className="px-3 py-2 mb-1" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                      <div className="fw-bold text-theme-primary small text-truncate">{displayName}</div>
+                      <div className="text-theme-muted text-truncate" style={{ fontSize: '11.5px' }}>
+                        {employeeInfo?.email || user?.email || 'Employee'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        signOut();
+                      }}
+                      className="btn w-100 d-flex align-items-center gap-2 px-3 py-2 rounded-3 small fw-semibold"
+                      style={{
+                        backgroundColor: 'var(--danger-soft)',
+                        color: 'var(--danger)',
+                        border: 'none',
+                      }}
+                      role="menuitem"
+                    >
+                      <i className="bi bi-box-arrow-right"></i>
+                      <span>Logout</span>
+                    </button>
                   </div>
                 )}
               </div>
