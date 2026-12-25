@@ -15,7 +15,7 @@ const AdminAssistantPage = () => (
       <div>
         <h3 className="fw-bold mb-1 text-theme-primary">Manager Workforce AI Assistant</h3>
         <p className="small text-theme-secondary mb-0">
-          Powered by Hybrid RAG across live employee profiles, Face ID attendance logs, and employee to-do tasks.
+          Ask questions about your employees, Face ID attendance logs, and assigned tasks.
         </p>
       </div>
     </div>

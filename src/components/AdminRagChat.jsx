@@ -46,13 +46,11 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Hello! I am your **FARAI Hybrid RAG Assistant**. Ask me how many employees are working today, who checked in via Face ID, what tasks are in progress, or when tasks were completed.',
+      text: 'Hello! I am your **FAIR AI Assistant**. Ask me how many employees are working today, who checked in via Face ID, what tasks are in progress, or when tasks were completed.',
       metrics: null,
       citations: [],
-      trace: null,
     },
   ]);
-  const [expandedTraceId, setExpandedTraceId] = useState(null);
   const bottomRef = useRef(null);
 
   const applyDataset = (dataset) => {
@@ -112,7 +110,6 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
       text: result.answer,
       metrics: result.metrics,
       citations: result.citations,
-      trace: result.trace,
     };
 
     setMessages((prev) => [...prev, userMsg, assistantMsg]);
@@ -150,18 +147,18 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
           </div>
           <div>
             <div className="fw-bold d-flex align-items-center gap-2" style={{ fontSize: '15px' }}>
-              <span>FARAI Workforce RAG</span>
+              <span>FAIR AI Assistant</span>
               <span
                 className="badge rounded-pill"
-                style={{ fontSize: '10px', backgroundColor: 'rgba(94, 224, 158, 0.22)', color: '#A7F3D0' }}
+                style={{ fontSize: '10px', backgroundColor: 'rgba(133, 206, 209, 0.24)', color: '#E8F8F8' }}
               >
-                Hybrid RAG
+                Live AI
               </span>
             </div>
             <div style={{ fontSize: '11px', opacity: 0.85 }}>
               {loadingIndex
-                ? 'Indexing employees, attendance & tasks...'
-                : `${kb?.employees.length || 0} employees • ${kb?.attendance.length || 0} attendance logs • ${kb?.tasks.length || 0} tasks indexed`}
+                ? 'Loading live workforce data...'
+                : `${kb?.employees.length || 0} employees • ${kb?.attendance.length || 0} attendance logs • ${kb?.tasks.length || 0} tasks`}
             </div>
           </div>
         </div>
@@ -171,7 +168,7 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
             type="button"
             onClick={loadKnowledgeBase}
             disabled={loadingIndex}
-            title="Refresh live RAG index"
+            title="Refresh live data"
             className="btn btn-sm px-2 py-1 rounded-pill"
             style={{
               backgroundColor: 'rgba(255,255,255,0.15)',
@@ -320,35 +317,7 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
                   </div>
                 )}
 
-                {/* Expandable RAG Trace */}
-                {msg.trace && (
-                  <div className="mt-2">
-                    <button
-                      type="button"
-                      onClick={() => setExpandedTraceId(expandedTraceId === msg.id ? null : msg.id)}
-                      className="btn btn-link p-0 text-decoration-none text-theme-muted"
-                      style={{ fontSize: '11px' }}
-                    >
-                      <i className={`bi ${expandedTraceId === msg.id ? 'bi-chevron-up' : 'bi-chevron-down'} me-1`}></i>
-                      RAG Pipeline Trace ({msg.trace.latencyMs}ms)
-                    </button>
-                    {expandedTraceId === msg.id && (
-                      <div
-                        className="mt-2 p-2 rounded-3 small text-theme-secondary"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          border: '1px solid var(--border-subtle)',
-                          fontSize: '11px',
-                        }}
-                      >
-                        <div><strong>Architecture:</strong> {msg.trace.ragType}</div>
-                        <div><strong>Detected Intent:</strong> {msg.trace.intent}</div>
-                        <div><strong>Date Scope:</strong> {msg.trace.dateScope} • <strong>Dept:</strong> {msg.trace.departmentScope}</div>
-                        <div><strong>Docs Indexed:</strong> {msg.trace.indexedDocuments} • <strong>BM25 Matches:</strong> {msg.trace.semanticMatches}</div>
-                      </div>
-                    )}
-                  </div>
-                )}
+                {/* Technical RAG trace intentionally hidden for clean end-user experience */}
               </div>
             </div>
           );

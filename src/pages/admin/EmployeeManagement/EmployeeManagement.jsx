@@ -129,6 +129,38 @@ const EmployeeManagement = () => {
       return;
     }
 
+    // Check duplicates within this manager's own employee list first
+    const duplicateEmail = employees.some(
+      (emp) =>
+        emp.id !== editingId &&
+        emp.email?.trim().toLowerCase() === trimmedData.email.toLowerCase()
+    );
+    if (duplicateEmail) {
+      toast.error('This email ID already exists in your employee list.');
+      return;
+    }
+
+    const duplicateEmpId = employees.some(
+      (emp) =>
+        emp.id !== editingId &&
+        emp.employee_id?.trim().toLowerCase() === trimmedData.employee_id.toLowerCase()
+    );
+    if (duplicateEmpId) {
+      toast.error('This Employee ID already exists in your employee list.');
+      return;
+    }
+
+    const getDuplicateMessage = (error) => {
+      const msg = (error?.message || '').toLowerCase();
+      if (msg.includes('email')) {
+        return 'This email ID already exists for another user.';
+      }
+      if (msg.includes('employee_id')) {
+        return 'This Employee ID already exists for another user.';
+      }
+      return 'This email ID or Employee ID already exists for another user.';
+    };
+
     setLoading(true);
 
     if (editingId) {
@@ -140,10 +172,8 @@ const EmployeeManagement = () => {
         resetForm();
         setEditingId(null);
         toast.success('Employee record updated successfully!');
-      } else if (error.code === '23505') {
-        toast.error(
-          'Duplicate email or Employee ID in database. To allow the same employee across different company sites/admins, run the multi-site SQL migration from README.md in Supabase.'
-        );
+      } else if (error.code === '23505' || (error.message || '').toLowerCase().includes('duplicate key')) {
+        toast.error(getDuplicateMessage(error));
       } else {
         toast.error(`Error updating employee: ${error.message}`);
       }
@@ -171,10 +201,8 @@ const EmployeeManagement = () => {
         fetchEmployees();
         resetForm();
         toast.success('Employee record created successfully!');
-      } else if (error.code === '23505') {
-        toast.error(
-          'Duplicate email or Employee ID in database. To allow the same employee across different company sites/admins, run the multi-site SQL migration from README.md in Supabase.'
-        );
+      } else if (error.code === '23505' || (error.message || '').toLowerCase().includes('duplicate key')) {
+        toast.error(getDuplicateMessage(error));
       } else {
         toast.error(`Error creating employee: ${error.message}`);
       }

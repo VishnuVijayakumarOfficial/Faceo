@@ -132,6 +132,29 @@ const TaskManagement = () => {
   const inProgressCount = tasks.filter((t) => t.status === 'in_progress').length;
   const completedCount = tasks.filter((t) => t.status === 'completed').length;
 
+  // Employees with ZERO active tasks (no pending or in_progress tasks)
+  const freeEmployees = employees
+    .map((emp) => {
+      const empTasks = tasks.filter((t) => t.employee_id === emp.id);
+      const activeCount = empTasks.filter(
+        (t) => t.status === 'pending' || t.status === 'in_progress'
+      ).length;
+      const doneCount = empTasks.filter((t) => t.status === 'completed').length;
+      return { emp, activeCount, doneCount, totalEmpTasks: empTasks.length };
+    })
+    .filter((item) => item.activeCount === 0);
+
+  const openAssignModalForEmployee = (employeeId = '') => {
+    setFormData({
+      employee_id: employeeId,
+      title: '',
+      description: '',
+      priority: 'Medium',
+      due_date: '',
+    });
+    setIsModalOpen(true);
+  };
+
   const filteredTasks = tasks.filter((task) => {
     const emp = employeeMap[task.employee_id];
     const matchesStatus =
@@ -171,7 +194,7 @@ const TaskManagement = () => {
           </button>
           <button
             type="button"
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => openAssignModalForEmployee('')}
             disabled={employees.length === 0}
             className="btn app-btn-primary d-inline-flex align-items-center gap-2 px-4 py-2"
           >
@@ -217,6 +240,84 @@ const TaskManagement = () => {
           </div>
         ))}
       </div>
+
+      {/* Free / Available Employees (No Active Tasks) */}
+      {!loading && (
+        <div className="app-surface p-3 p-md-4 mb-4">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div className="d-flex align-items-center gap-2">
+              <div
+                className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  backgroundColor: 'var(--brand-soft)',
+                  color: 'var(--brand-primary)',
+                }}
+              >
+                <i className="bi bi-person-check-fill"></i>
+              </div>
+              <div>
+                <h6 className="fw-bold mb-0 text-theme-primary">
+                  Free Employees — No Active Tasks
+                  <span className="badge rounded-pill app-badge-success ms-2" style={{ fontSize: '11px' }}>
+                    {freeEmployees.length} Available
+                  </span>
+                </h6>
+                <small className="text-theme-muted">
+                  Employees who completed all their work or have no tasks assigned yet
+                </small>
+              </div>
+            </div>
+          </div>
+
+          {freeEmployees.length === 0 ? (
+            <div className="app-surface-soft p-3 text-center small text-theme-muted">
+              <i className="bi bi-check2-circle text-brand me-1"></i>
+              All employees currently have active tasks assigned.
+            </div>
+          ) : (
+            <div className="d-flex flex-wrap gap-2">
+              {freeEmployees.map(({ emp, doneCount }) => (
+                <div
+                  key={emp.id}
+                  className="app-surface-soft px-3 py-2 d-inline-flex align-items-center gap-2"
+                  style={{ borderRadius: '14px' }}
+                >
+                  <div
+                    className="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                    style={{
+                      width: '30px',
+                      height: '30px',
+                      backgroundColor: 'var(--brand-soft)',
+                      color: 'var(--brand-primary)',
+                      fontSize: '12px',
+                    }}
+                  >
+                    {emp.name?.charAt(0)?.toUpperCase() || '?'}
+                  </div>
+                  <div className="lh-sm">
+                    <div className="fw-semibold text-theme-primary small">{emp.name}</div>
+                    <div className="text-theme-muted" style={{ fontSize: '10.5px' }}>
+                      {emp.department || 'General'} •{' '}
+                      {doneCount > 0 ? `Completed ${doneCount}` : 'No tasks yet'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openAssignModalForEmployee(emp.id)}
+                    className="btn app-btn-primary btn-sm px-2 py-1 ms-1"
+                    style={{ fontSize: '11px' }}
+                    title={`Assign a task to ${emp.name}`}
+                  >
+                    <i className="bi bi-plus-lg me-1"></i>Assign
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="app-surface p-3 mb-4">

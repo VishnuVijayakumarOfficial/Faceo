@@ -30,7 +30,7 @@ const adminHighlights = [
     step: '04',
     icon: 'bi-stars',
     title: 'Live Analytics & Workforce AI',
-    desc: 'Monitor daily attendance, filter department reports, and query live task progress using Hybrid RAG AI.',
+    desc: 'Monitor daily attendance, filter department reports, and query live task progress using your built-in Workforce AI.',
   },
 ];
 
