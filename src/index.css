@@ -1,5 +1,6 @@
 :root,
 [data-theme='light'] {
+  color-scheme: light;
   /*
    * PANTONE 14-4812 Aqua Splash (#85CED1) Balanced Ratio:
    *  - 50% White / light surfaces   (#FFFFFF, #FBFEFE)
@@ -48,6 +49,7 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
   /* PANTONE 14-4812 Aqua Splash (#85CED1) — Deep Lagoon Dark Mode */
   --bg-canvas: #061317;
   --bg-surface: #0B1F25;
@@ -304,6 +306,44 @@ h1, h2, h3, h4, h5, h6, .display-1, .display-2, .display-3, .display-4 {
   border-color: var(--brand-primary) !important;
   box-shadow: 0 0 0 3px var(--brand-soft) !important;
   outline: none;
+}
+
+/* Date, Time & DateTime-Local Pickers */
+input[type='date'].app-input,
+input[type='time'].app-input,
+input[type='datetime-local'].app-input {
+  min-height: 42px;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  padding-right: 0.75rem;
+  cursor: pointer;
+}
+
+input[type='date'].app-input::-webkit-calendar-picker-indicator,
+input[type='time'].app-input::-webkit-calendar-picker-indicator,
+input[type='datetime-local'].app-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 8px;
+  opacity: 0.78;
+  background-color: var(--brand-soft);
+  transition: opacity 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+input[type='date'].app-input::-webkit-calendar-picker-indicator:hover,
+input[type='time'].app-input::-webkit-calendar-picker-indicator:hover,
+input[type='datetime-local'].app-input::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: rgba(133, 206, 209, 0.42);
+  transform: scale(1.06);
+}
+
+input[type='date'].app-input::-webkit-datetime-edit,
+input[type='time'].app-input::-webkit-datetime-edit,
+input[type='datetime-local'].app-input::-webkit-datetime-edit {
+  color: var(--text-primary);
+  padding: 0;
 }
 
 /* Badges & Pills */

@@ -190,8 +190,17 @@ const Home = () => {
         const tempId = crypto.randomUUID();
         const { error: adminError } = await supabase
           .from('admins')
-          .insert([{ id: tempId, name, email, password }]);
-        if (adminError) throw adminError;
+          .insert([{ id: tempId, name: name.trim(), email: email.trim(), password }]);
+        if (adminError) {
+          if (
+            adminError.code === '23505' ||
+            (adminError.message || '').toLowerCase().includes('duplicate key') ||
+            (adminError.message || '').toLowerCase().includes('admins_email_key')
+          ) {
+            throw new Error('This email ID already exists for another user. Please use a different email or log in.');
+          }
+          throw adminError;
+        }
         toast.success('Registration successful! You can now log in.');
         setIsAdminRegister(false);
         setPassword('');
