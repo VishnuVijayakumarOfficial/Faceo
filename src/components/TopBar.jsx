@@ -20,20 +20,20 @@ const TopBar = ({ title }) => {
 
   return (
     <header
-      className="px-4 py-3 d-flex align-items-center justify-content-between"
+      className="px-3 px-md-4 py-3 d-flex align-items-center justify-content-between gap-2"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderBottom: '1px solid var(--border-subtle)',
       }}
     >
-      <div>
-        <h4 className="mb-0 fw-bold text-theme-primary">{title || 'Dashboard'}</h4>
+      <div className="min-w-0">
+        <h4 className="mb-0 fw-bold text-theme-primary text-truncate">{title || 'Dashboard'}</h4>
         <small className="text-theme-muted d-none d-sm-inline">
           Real-time biometric workforce portal
         </small>
       </div>
 
-      <div className="d-flex align-items-center gap-3">
+      <div className="d-flex align-items-center gap-2 gap-md-3 flex-shrink-0">
         <div className="d-none d-md-flex align-items-center gap-2 px-3 py-1 rounded-pill" style={{ backgroundColor: 'var(--brand-accent-soft)' }}>
           <span className="live-dot"></span>
           <span className="small fw-semibold text-accent" style={{ fontSize: '12px' }}>AI Online</span>

@@ -54,19 +54,21 @@ const EmployeeLayout = ({
   };
 
   const navItems = [
-    { id: 'overview', icon: 'bi-grid-1x2-fill', label: 'Overview', type: 'tab' },
+    { id: 'overview', icon: 'bi-grid-1x2-fill', label: 'Overview', shortLabel: 'Home', type: 'tab' },
     {
       id: 'tasks',
       icon: 'bi-check2-square',
       label: 'My Tasks',
+      shortLabel: 'Tasks',
       type: 'tab',
       badge: pendingTaskCount > 0 ? pendingTaskCount : null,
     },
-    { id: 'workspace', icon: 'bi-camera-video-fill', label: 'Meet & Reminders', type: 'tab' },
+    { id: 'workspace', icon: 'bi-camera-video-fill', label: 'Meet & Reminders', shortLabel: 'Meet', type: 'tab' },
     {
       id: 'attendance',
       icon: 'bi-person-bounding-box',
       label: resolvedFaceRegistered ? 'Mark Attendance' : 'Face Attendance',
+      shortLabel: 'Face ID',
       type: 'route',
       path: resolvedFaceRegistered ? '/employee/attendance?mode=attendance' : '/employee/attendance',
     },
@@ -74,17 +76,18 @@ const EmployeeLayout = ({
       id: 'reports',
       icon: 'bi-file-earmark-bar-graph-fill',
       label: 'My Reports',
+      shortLabel: 'Reports',
       type: 'route',
       path: '/employee/reports',
     },
   ];
 
   return (
-    <div className="app-shell container-fluid p-0 min-vh-100 position-relative">
-      <div className="row g-0 flex-nowrap min-vh-100">
-        {/* Left Navigation Sidebar */}
-        <aside className="col-auto col-md-3 col-xl-2 px-0">
-          <div className="app-sidebar d-flex flex-column align-items-center align-items-sm-start px-3 py-4 min-vh-100 h-100">
+    <div className="app-shell p-0 min-vh-100 position-relative">
+      <div className="dashboard-shell-row">
+        {/* Desktop / Tablet Navigation Sidebar */}
+        <aside className="desktop-sidebar-col">
+          <div className="app-sidebar d-flex flex-column align-items-start px-3 py-4 min-vh-100 h-100">
             <div
               onClick={() => handleNavClick({ id: 'overview', type: 'tab' })}
               role="button"
@@ -95,26 +98,10 @@ const EmployeeLayout = ({
               className="mb-4 px-1 d-flex align-items-center"
               style={{ cursor: 'pointer' }}
             >
-              <div className="d-none d-sm-block">
-                <BrandLogo size="sm" subtitle="Employee Portal" onDark />
-              </div>
-              <div
-                className="d-sm-none d-flex align-items-center justify-content-center rounded-3 p-1"
-                style={{
-                  width: '40px',
-                  height: '40px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.96)',
-                }}
-              >
-                <img
-                  src="/logo.webp"
-                  alt="FAIR AI"
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                />
-              </div>
+              <BrandLogo size="sm" subtitle="Employee Portal" onDark />
             </div>
 
-            <div className="d-none d-sm-block px-2 mb-2 w-100">
+            <div className="px-2 mb-2 w-100">
               <span
                 className="text-uppercase fw-bold"
                 style={{ fontSize: '10px', letterSpacing: '0.1em', color: 'rgba(244, 240, 230, 0.45)' }}
@@ -123,7 +110,7 @@ const EmployeeLayout = ({
               </span>
             </div>
 
-            <ul className="nav nav-pills flex-column mb-sm-auto mb-0 align-items-center align-items-sm-start w-100 gap-1">
+            <ul className="nav nav-pills flex-column mb-auto w-100 gap-1">
               {navItems.map((item) => {
                 const isActive =
                   (item.type === 'tab' && isDashboardRoute && activeSection === item.id) ||
@@ -135,21 +122,21 @@ const EmployeeLayout = ({
                     <button
                       type="button"
                       onClick={() => handleNavClick(item)}
-                      className={`nav-link app-sidebar-link w-100 border-0 d-flex align-items-center justify-content-center justify-content-sm-between ${
+                      className={`nav-link app-sidebar-link w-100 border-0 d-flex align-items-center justify-content-between ${
                         isActive ? 'active' : ''
                       }`}
                     >
                       <span className="d-flex align-items-center gap-3">
                         <i className={`bi ${item.icon}`} style={{ fontSize: '17px' }}></i>
-                        <span className="d-none d-sm-inline">{item.label}</span>
+                        <span>{item.label}</span>
                       </span>
                       {item.badge !== null && item.badge !== undefined && (
                         <span
-                          className="d-none d-sm-inline badge rounded-pill"
+                          className="badge rounded-pill"
                           style={{
                             fontSize: '11px',
-                            backgroundColor: isActive ? 'rgba(255,255,255,0.22)' : 'rgba(94, 224, 158, 0.18)',
-                            color: '#A7F3D0',
+                            backgroundColor: isActive ? 'rgba(7, 32, 35, 0.16)' : 'rgba(133, 206, 209, 0.22)',
+                            color: isActive ? '#072023' : '#85CED1',
                           }}
                         >
                           {item.badge}
@@ -164,7 +151,7 @@ const EmployeeLayout = ({
         </aside>
 
         {/* Main Content Area */}
-        <div className="col d-flex flex-column min-vh-100 overflow-hidden">
+        <div className="dashboard-main-col">
           <header
             className="px-3 px-md-4 py-3 d-flex align-items-center justify-content-between gap-3"
             style={{
@@ -287,9 +274,31 @@ const EmployeeLayout = ({
             </div>
           </header>
 
-          <main className="flex-grow-1 p-3 p-md-4 overflow-auto">{children}</main>
+          <main className="flex-grow-1 p-3 p-md-4 dashboard-main-content overflow-auto">{children}</main>
         </div>
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="mobile-bottom-nav" aria-label="Employee navigation">
+        {navItems.map((item) => {
+          const isActive =
+            (item.type === 'tab' && isDashboardRoute && activeSection === item.id) ||
+            (item.id === 'attendance' && isAttendanceRoute) ||
+            (item.id === 'reports' && isReportsRoute);
+
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleNavClick(item)}
+              className={`mobile-bottom-nav-item ${isActive ? 'active' : ''}`}
+            >
+              <i className={`bi ${item.icon}`}></i>
+              <span className="mobile-bottom-nav-label">{item.shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Global Pop-Up Alert for Admin-Scheduled Google Meetings */}
       <MeetingAlertMonitor />

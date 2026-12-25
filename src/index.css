@@ -757,6 +757,117 @@ img, video, svg {
   }
 }
 
+/* =========================================================
+   Dashboard Responsive Sidebar & Mobile Bottom Navigation
+   ========================================================= */
+.dashboard-shell-row {
+  display: flex;
+  flex-direction: row;
+  min-height: 100vh;
+  width: 100%;
+}
+
+.desktop-sidebar-col {
+  width: 248px;
+  min-width: 248px;
+  flex-shrink: 0;
+}
+
+.dashboard-main-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+.ai-fab-wrap {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1040;
+}
+
+@media (max-width: 991.98px) {
+  .desktop-sidebar-col {
+    width: 216px;
+    min-width: 216px;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .desktop-sidebar-col {
+    display: none !important;
+  }
+
+  .dashboard-main-content {
+    padding: 0.9rem !important;
+    padding-bottom: 88px !important;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1060;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    background-color: var(--bg-sidebar);
+    border-top: 1px solid rgba(133, 206, 209, 0.22);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -8px 24px rgba(15, 61, 67, 0.24);
+  }
+
+  .mobile-bottom-nav-item {
+    flex: 1 1 0;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: rgba(244, 251, 251, 0.72);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 6px 2px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s ease, color 0.2s ease;
+    position: relative;
+  }
+
+  .mobile-bottom-nav-item i {
+    font-size: 17px;
+    line-height: 1;
+  }
+
+  .mobile-bottom-nav-item.active {
+    background: linear-gradient(135deg, var(--brand-aqua), #54B4B9);
+    color: #072023;
+  }
+
+  .mobile-bottom-nav-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ai-fab-wrap {
+    bottom: 78px;
+    right: 14px;
+  }
+}
+
 /* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
   .aqua-orb,
