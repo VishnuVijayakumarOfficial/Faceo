@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useScroll, useSpring } from 'framer-motion';
+import toast from 'react-hot-toast';
+import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
 import ThemeToggle from '../../../components/ThemeToggle';
 import BrandLogo from '../../../components/BrandLogo';
@@ -33,8 +35,11 @@ const adminHighlights = [
 ];
 
 const AdminLogin = () => {
+  const [isRegister, setIsRegister] = useState(false);
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -44,10 +49,46 @@ const AdminLogin = () => {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 24, restDelta: 0.001 });
 
-  const handleLogin = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+
+    if (isRegister) {
+      if (password !== confirmPassword) {
+        setError('Passwords do not match.');
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const tempId = crypto.randomUUID();
+        const { error: adminError } = await supabase
+          .from('admins')
+          .insert([{ id: tempId, name: fullName.trim(), email: email.trim(), password }]);
+
+        if (adminError) {
+          if (
+            adminError.code === '23505' ||
+            (adminError.message || '').toLowerCase().includes('duplicate key') ||
+            (adminError.message || '').toLowerCase().includes('admins_email_key')
+          ) {
+            throw new Error('This email ID already exists for another user. Please use a different email or log in.');
+          }
+          throw adminError;
+        }
+
+        toast.success('Admin account created! You can now sign in.');
+        setIsRegister(false);
+        setPassword('');
+        setConfirmPassword('');
+      } catch (err) {
+        setError(err.message || 'Unable to register account.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
 
     try {
       await signInManually(email, password, 'admin');
@@ -129,13 +170,37 @@ const AdminLogin = () => {
                 >
                   <i className="bi bi-shield-check" style={{ fontSize: '28px' }}></i>
                 </motion.div>
-                <h3 className="fw-bold mb-1 text-theme-primary">Admin Login</h3>
+                <h3 className="fw-bold mb-1 text-theme-primary">
+                  {isRegister ? 'Create Admin Account' : 'Admin Login'}
+                </h3>
                 <p className="text-theme-secondary small mb-0">
-                  Manage employees, assign tasks &amp; monitor attendance
+                  {isRegister
+                    ? 'Register your organization administrator account'
+                    : 'Manage employees, assign tasks & monitor attendance'}
                 </p>
               </div>
 
-              <form onSubmit={handleLogin}>
+              <form onSubmit={handleSubmit}>
+                {isRegister && (
+                  <div className="mb-3">
+                    <label className="form-label text-theme-secondary small fw-bold">Full Name</label>
+                    <div className="position-relative">
+                      <i
+                        className="bi bi-person position-absolute top-50 translate-middle-y ms-3 text-theme-muted"
+                        style={{ fontSize: '18px', zIndex: 5 }}
+                      ></i>
+                      <input
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        className="form-control form-control-lg app-input ps-5"
+                        placeholder="Your full name"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="mb-3">
                   <label className="form-label text-theme-secondary small fw-bold">Email Address</label>
                   <div className="position-relative">
@@ -180,6 +245,26 @@ const AdminLogin = () => {
                   </div>
                 </div>
 
+                {isRegister && (
+                  <div className="mb-4">
+                    <label className="form-label text-theme-secondary small fw-bold">Confirm Password</label>
+                    <div className="position-relative">
+                      <i
+                        className="bi bi-shield-lock position-absolute top-50 translate-middle-y ms-3 text-theme-muted"
+                        style={{ fontSize: '18px', zIndex: 5 }}
+                      ></i>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="form-control form-control-lg app-input ps-5"
+                        placeholder="Confirm password"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 {error && (
                   <div
                     className="p-3 mb-4 text-center small rounded-3 fw-medium"
@@ -195,6 +280,8 @@ const AdminLogin = () => {
                     <div className="spinner-border spinner-border-sm" role="status">
                       <span className="visually-hidden">Loading...</span>
                     </div>
+                  ) : isRegister ? (
+                    'Create Admin Account'
                   ) : (
                     'Sign In to Dashboard'
                   )}
@@ -207,12 +294,16 @@ const AdminLogin = () => {
               style={{ backgroundColor: 'var(--bg-surface-soft)', borderTop: '1px solid var(--border-subtle)' }}
             >
               <p className="text-theme-secondary small mb-1">
-                Don&apos;t have an admin account?{' '}
+                {isRegister ? 'Already have an admin account?' : "Don't have an admin account?"}{' '}
                 <button
-                  onClick={() => navigate('/?register=admin#login-section')}
+                  type="button"
+                  onClick={() => {
+                    setIsRegister((prev) => !prev);
+                    setError('');
+                  }}
                   className="btn btn-link text-brand p-0 m-0 text-decoration-none fw-bold shadow-none align-baseline"
                 >
-                  Register Now
+                  {isRegister ? 'Sign In' : 'Register Now'}
                 </button>
               </p>
               <p className="text-theme-muted small mb-0" style={{ fontSize: '0.75rem' }}>

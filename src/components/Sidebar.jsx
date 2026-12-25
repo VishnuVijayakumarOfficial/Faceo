@@ -9,7 +9,6 @@ const Sidebar = () => {
     { icon: 'bi-calendar2-check-fill', label: 'Attendance', path: '/admin/dashboard/attendance' },
     { icon: 'bi-stars', label: 'AI Assistant', path: '/admin/dashboard/assistant' },
     { icon: 'bi-camera-video-fill', label: 'Meet & Reminders', path: '/admin/dashboard/workspace' },
-    { icon: 'bi-sliders', label: 'Settings', path: '/admin/dashboard/settings' },
   ];
 
   return (

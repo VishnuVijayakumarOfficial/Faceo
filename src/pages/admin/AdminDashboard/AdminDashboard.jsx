@@ -8,79 +8,6 @@ import TaskManagement from '../TaskManagement/TaskManagement';
 import AttendanceReports from '../AttendanceReports/AttendanceReports';
 import AdminRagChat from '../../../components/AdminRagChat';
 import WorkspaceCollabPanel from '../../../components/WorkspaceCollabPanel';
-import { useTheme } from '../../../hooks/useTheme';
-import { useAuth } from '../../../hooks/useAuth';
-
-const AdminSettingsPanel = () => {
-  const { theme, setTheme } = useTheme();
-  const { user } = useAuth();
-
-  return (
-    <div className="container-fluid py-2">
-      <div className="row g-4">
-        <div className="col-lg-6">
-          <div className="app-surface p-4 h-100">
-            <h5 className="fw-bold mb-1 text-theme-primary">Appearance &amp; Theme</h5>
-            <p className="small text-theme-secondary mb-4">
-              Choose the color theme applied across your entire FARAI workspace.
-            </p>
-            <div className="row g-3">
-              {[
-                { id: 'light', label: 'Aqua Splash Light', desc: 'Crisp PANTONE 14-4812 daylight workspace', icon: 'bi-sun-fill' },
-                { id: 'dark', label: 'Deep Lagoon Dark', desc: 'Low-glare Aqua Splash dark mode', icon: 'bi-moon-stars-fill' },
-              ].map((opt) => {
-                const active = theme === opt.id;
-                return (
-                  <div className="col-sm-6" key={opt.id}>
-                    <button
-                      type="button"
-                      onClick={() => setTheme(opt.id)}
-                      className="w-100 text-start p-3 rounded-4 border-0"
-                      style={{
-                        backgroundColor: active ? 'var(--brand-soft)' : 'var(--bg-surface-soft)',
-                        outline: active ? '2px solid var(--brand-primary)' : '1px solid var(--border-subtle)',
-                        color: 'var(--text-primary)',
-                        transition: 'all 0.2s ease',
-                      }}
-                    >
-                      <div className="d-flex align-items-center justify-content-between mb-2">
-                        <i className={`bi ${opt.icon} text-brand fs-5`}></i>
-                        {active && <span className="badge rounded-pill app-badge-success">Active</span>}
-                      </div>
-                      <div className="fw-bold small">{opt.label}</div>
-                      <div className="text-theme-muted" style={{ fontSize: '12px' }}>{opt.desc}</div>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <div className="col-lg-6">
-          <div className="app-surface p-4 h-100">
-            <h5 className="fw-bold mb-1 text-theme-primary">Biometric &amp; RAG Configuration</h5>
-            <p className="small text-theme-secondary mb-4">
-              Active administrator session, facial verification, and Hybrid RAG engine info.
-            </p>
-            <div className="app-surface-soft p-3 mb-3 d-flex justify-content-between align-items-center">
-              <span className="small text-theme-secondary">Signed in as</span>
-              <span className="small fw-bold text-theme-primary">{user?.email || 'Admin'}</span>
-            </div>
-            <div className="app-surface-soft p-3 mb-3 d-flex justify-content-between align-items-center">
-              <span className="small text-theme-secondary">Face Detector</span>
-              <span className="small fw-bold text-brand">TinyFaceDetector (68 Landmarks)</span>
-            </div>
-            <div className="app-surface-soft p-3 d-flex justify-content-between align-items-center">
-              <span className="small text-theme-secondary">Manager AI Engine</span>
-              <span className="small fw-bold text-accent">Hybrid RAG (Structured + BM25)</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 const AdminAssistantPage = () => (
   <div className="container-fluid py-2">
@@ -109,7 +36,6 @@ const AdminDashboard = () => {
     if (path === '/admin/dashboard/attendance') return 'Attendance Reports';
     if (path === '/admin/dashboard/assistant') return 'Workforce AI Assistant';
     if (path === '/admin/dashboard/workspace') return 'Video Calls & Reminders';
-    if (path === '/admin/dashboard/settings') return 'System Settings';
     return 'Admin Dashboard';
   };
 
@@ -129,7 +55,6 @@ const AdminDashboard = () => {
               <Route path="attendance" element={<AttendanceReports />} />
               <Route path="assistant" element={<AdminAssistantPage />} />
               <Route path="workspace" element={<WorkspaceCollabPanel role="admin" />} />
-              <Route path="settings" element={<AdminSettingsPanel />} />
             </Routes>
           </main>
         </div>
