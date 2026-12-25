@@ -249,12 +249,14 @@ const Home = () => {
   });
 
   const marqueeItems = [
-    { icon: 'bi-cpu', text: 'TinyFaceDetector Neural Engine' },
-    { icon: 'bi-fingerprint', text: '128D Vector Biometrics' },
-    { icon: 'bi-clock-history', text: 'Shift-Window Enforcement' },
-    { icon: 'bi-cloud-check', text: 'Real-Time Supabase Sync' },
-    { icon: 'bi-lightning-charge', text: 'Sub-300ms Recognition' },
-    { icon: 'bi-file-earmark-spreadsheet', text: 'One-Click CSV Audit' },
+    { icon: 'bi-person-bounding-box', text: 'On-Click Face ID Verification' },
+    { icon: 'bi-clock-history', text: 'Late Attendance Detection' },
+    { icon: 'bi-list-check', text: 'Admin-Only Task Assignment' },
+    { icon: 'bi-chat-square-check', text: 'Locked Closing Comments' },
+    { icon: 'bi-person-check', text: 'Free Employees Availability' },
+    { icon: 'bi-camera-video', text: 'Google Meet Pop-Up Alerts' },
+    { icon: 'bi-stars', text: 'Built-In Workforce AI' },
+    { icon: 'bi-file-earmark-spreadsheet', text: 'One-Click CSV Reports' },
   ];
 
   return (
@@ -328,14 +330,14 @@ const Home = () => {
                 <div>
                   <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
                     <h5 className="fw-bold mb-0 text-theme-primary">
-                      {greetingLabel}! Welcome to FARAI Workspace
+                      {greetingLabel}! Welcome to FAIR AI Workspace
                     </h5>
                     <span className="badge rounded-pill app-badge-brand" style={{ fontSize: '11px' }}>
                       {formattedToday}
                     </span>
                   </div>
                   <p className="small text-theme-secondary mb-0">
-                    Your hub for Face ID Attendance, Admin-Assigned Tasks, Completion Comments, My Reports &amp; Workforce AI.
+                    All-in-one platform for Face ID Attendance, Late Tracking, Task Assignment, Locked Comments, Google Meet Alerts &amp; Workforce AI.
                   </p>
                 </div>
               </div>
@@ -391,9 +393,10 @@ const Home = () => {
                   className="lead text-theme-secondary mb-4"
                   style={{ fontSize: '1.15rem', lineHeight: 1.7, maxWidth: '540px' }}
                 >
-                  Eliminate badge-sharing and manual timesheets. FARAI verifies employee identity
-                  in under 300ms right in the browser with neural face descriptors, shift-window
-                  enforcement, and live Supabase analytics.
+                  Eliminate badge-sharing and manual timesheets. FAIR AI brings together on-click
+                  Face ID check-ins, late attendance tracking, admin-only task assignments with
+                  locked closing comments, Free Employees visibility, Google Meet alerts, and
+                  built-in Workforce AI.
                 </motion.p>
 
                 <motion.div
@@ -698,13 +701,15 @@ const Home = () => {
                   completion timestamps, employee closing comments, and real-time analytics.
                 </p>
 
-                <div className="row g-3">
-                  {[
-                    { icon: 'bi-person-bounding-box', title: 'Face Recognition AI', desc: 'On-click camera & registered face lock' },
-                    { icon: 'bi-list-check', title: 'Admin Task Workflow', desc: 'Comment & close with locked timestamp' },
-                    { icon: 'bi-graph-up-arrow', title: 'Real-time Analytics', desc: 'Completed tasks & attendance reports' },
-                    { icon: 'bi-cloud-check', title: 'Serverless Cloud', desc: 'Instant Supabase persistence & CSV' },
-                  ].map((feat, i) => (
+                  <div className="row g-3">
+                    {[
+                      { icon: 'bi-person-bounding-box', title: 'On-Click Face ID', desc: 'Camera opens on click & locks to registered face' },
+                      { icon: 'bi-clock-history', title: 'Late Attendance', desc: 'Auto-flags check-ins past shift end time' },
+                      { icon: 'bi-list-check', title: 'Task Control & Comments', desc: 'Admin-only assign with locked closing time' },
+                      { icon: 'bi-person-check', title: 'Free Employees View', desc: 'Spot staff with zero active tasks instantly' },
+                      { icon: 'bi-camera-video', title: 'Meet Alerts (MCP)', desc: 'Multi-email invites & live join pop-up alerts' },
+                      { icon: 'bi-stars', title: 'Workforce AI Chat', desc: 'Instant answers on attendance & task status' },
+                    ].map((feat, i) => (
                     <div key={i} className="col-sm-6 gsap-feature-card">
                       <div className="forest-glass-card p-3 h-100">
                         <div className="d-flex align-items-start gap-3">
@@ -771,10 +776,10 @@ const Home = () => {
                 <span>Workflow</span>
               </div>
               <h2 className="display-4 fw-bold mb-3 text-theme-primary" style={{ letterSpacing: '-1px' }}>
-                How FARAI <span className="text-gradient">Works</span>
+                How FAIR AI <span className="text-gradient">Works</span>
               </h2>
               <p className="lead text-theme-secondary mx-auto" style={{ maxWidth: '650px' }}>
-                Four streamlined steps from onboarding your organization to automated daily attendance.
+                From multi-site employee onboarding to Face ID check-ins, locked task completion reports, and Google Meet pop-up alerts.
               </p>
             </motion.div>
 
@@ -867,7 +872,7 @@ const Home = () => {
                       />
                     </div>
                     <h2 className="fw-bold mb-1 text-theme-primary" style={{ fontSize: '1.9rem' }}>
-                      {isAdminRegister ? 'Create Admin Account' : 'Sign In to FARAI'}
+                      {isAdminRegister ? 'Create Admin Account' : 'Sign In to FAIR AI'}
                     </h2>
                     <p className="small text-theme-secondary mb-0">
                       Access your biometric attendance &amp; workforce portal
@@ -1133,7 +1138,7 @@ const Home = () => {
             <a href="#login-section" className="text-decoration-none text-theme-secondary">Portal</a>
           </div>
           <p className="mb-0 small text-theme-muted">
-            © {new Date().getFullYear()} FARAI. Precision biometric attendance.
+            © {new Date().getFullYear()} FAIR AI. Smart biometric attendance &amp; workforce platform.
           </p>
         </div>
       </footer>
