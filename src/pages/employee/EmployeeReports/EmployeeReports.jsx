@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
 import EmployeeLayout from '../../../components/EmployeeLayout';
+import PaginationFooter from '../../../components/PaginationFooter';
 import { fetchEmployeeTasks } from '../../../utils/taskService';
 
 const formatCompletedDate = (iso) => {
@@ -34,6 +35,10 @@ const EmployeeReports = () => {
   const [endDate, setEndDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [taskSearch, setTaskSearch] = useState('');
+  const [attPage, setAttPage] = useState(1);
+  const [attPageSize, setAttPageSize] = useState(10);
+  const [taskPage, setTaskPage] = useState(1);
+  const [taskPageSize, setTaskPageSize] = useState(10);
 
   const fetchData = useCallback(async () => {
     if (!user?.id) return;
@@ -249,7 +254,10 @@ const EmployeeReports = () => {
                   type="date"
                   className="form-control app-input py-2"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => {
+                    setStartDate(e.target.value);
+                    setAttPage(1);
+                  }}
                 />
               </div>
               <div className="col-md-4">
@@ -258,7 +266,10 @@ const EmployeeReports = () => {
                   type="date"
                   className="form-control app-input py-2"
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={(e) => {
+                    setEndDate(e.target.value);
+                    setAttPage(1);
+                  }}
                 />
               </div>
               <div className="col-md-4">
@@ -268,7 +279,10 @@ const EmployeeReports = () => {
                     <button
                       key={s}
                       type="button"
-                      onClick={() => setStatusFilter(s)}
+                      onClick={() => {
+                        setStatusFilter(s);
+                        setAttPage(1);
+                      }}
                       className={`segmented-tab-btn py-2 ${statusFilter === s ? 'active' : ''}`}
                     >
                       {s}
@@ -323,7 +337,12 @@ const EmployeeReports = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredRecords.map((rec) => (
+                    filteredRecords
+                      .slice(
+                        (Math.min(attPage, Math.max(1, Math.ceil(filteredRecords.length / attPageSize))) - 1) * attPageSize,
+                        Math.min(attPage, Math.max(1, Math.ceil(filteredRecords.length / attPageSize))) * attPageSize
+                      )
+                      .map((rec) => (
                       <tr key={rec.id}>
                         <td className="fw-semibold text-theme-primary">
                           {new Date(rec.date).toLocaleDateString('en-GB', {
@@ -385,12 +404,18 @@ const EmployeeReports = () => {
               </table>
             </div>
             {!loading && (
-              <div
-                className="px-4 py-3 small text-theme-muted"
-                style={{ backgroundColor: 'var(--bg-surface-soft)', borderTop: '1px solid var(--border-subtle)' }}
-              >
-                Showing {filteredRecords.length} attendance records
-              </div>
+              <PaginationFooter
+                totalItems={filteredRecords.length}
+                currentPage={Math.min(attPage, Math.max(1, Math.ceil(filteredRecords.length / attPageSize)))}
+                pageSize={attPageSize}
+                onPageChange={setAttPage}
+                onPageSizeChange={(size) => {
+                  setAttPageSize(size);
+                  setAttPage(1);
+                }}
+                itemLabel="attendance records"
+                selectId="emp-att-page-size"
+              />
             )}
           </div>
         </>
@@ -452,7 +477,10 @@ const EmployeeReports = () => {
               <input
                 type="text"
                 value={taskSearch}
-                onChange={(e) => setTaskSearch(e.target.value)}
+                onChange={(e) => {
+                  setTaskSearch(e.target.value);
+                  setTaskPage(1);
+                }}
                 placeholder="Search completed tasks or your closing comments..."
                 className="form-control app-input ps-5 py-2"
               />
@@ -505,7 +533,12 @@ const EmployeeReports = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredCompletedTasks.map((task) => (
+                    filteredCompletedTasks
+                      .slice(
+                        (Math.min(taskPage, Math.max(1, Math.ceil(filteredCompletedTasks.length / taskPageSize))) - 1) * taskPageSize,
+                        Math.min(taskPage, Math.max(1, Math.ceil(filteredCompletedTasks.length / taskPageSize))) * taskPageSize
+                      )
+                      .map((task) => (
                       <tr key={task.id}>
                         <td style={{ maxWidth: '280px' }}>
                           <div className="fw-semibold text-theme-primary">{task.title}</div>
@@ -550,12 +583,18 @@ const EmployeeReports = () => {
               </table>
             </div>
             {!loading && (
-              <div
-                className="px-4 py-3 small text-theme-muted"
-                style={{ backgroundColor: 'var(--bg-surface-soft)', borderTop: '1px solid var(--border-subtle)' }}
-              >
-                Showing {filteredCompletedTasks.length} completed tasks
-              </div>
+              <PaginationFooter
+                totalItems={filteredCompletedTasks.length}
+                currentPage={Math.min(taskPage, Math.max(1, Math.ceil(filteredCompletedTasks.length / taskPageSize)))}
+                pageSize={taskPageSize}
+                onPageChange={setTaskPage}
+                onPageSizeChange={(size) => {
+                  setTaskPageSize(size);
+                  setTaskPage(1);
+                }}
+                itemLabel="completed tasks"
+                selectId="emp-tasks-page-size"
+              />
             )}
           </div>
         </>

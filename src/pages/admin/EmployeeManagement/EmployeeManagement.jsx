@@ -3,6 +3,8 @@ import { supabase } from '../../../lib/supabase';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../hooks/useAuth';
 import { getLocalDateStr } from '../../../utils/dateUtils';
+import PaginationFooter from '../../../components/PaginationFooter';
+import BulkEmployeeImportModal from '../../../components/BulkEmployeeImportModal';
 
 const EmployeeManagement = () => {
   const { user } = useAuth();
@@ -10,7 +12,10 @@ const EmployeeManagement = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [deptFilter, setDeptFilter] = useState('All');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
   const [formData, setFormData] = useState({
@@ -278,7 +283,7 @@ const EmployeeManagement = () => {
           <h3 className="fw-bold mb-1 text-theme-primary">Employee Directory</h3>
           <p className="text-theme-secondary small mb-0">Manage and monitor your team member profiles and shift windows</p>
         </div>
-        <div className="d-flex align-items-center gap-2">
+        <div className="d-flex flex-wrap align-items-center gap-2">
           <button
             onClick={fetchEmployees}
             className="btn app-btn-outline d-inline-flex align-items-center gap-2 px-3 py-2"
@@ -286,6 +291,15 @@ const EmployeeManagement = () => {
           >
             <i className="bi bi-arrow-clockwise"></i>
             <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsBulkModalOpen(true)}
+            className="btn app-btn-outline d-inline-flex align-items-center gap-2 px-3 py-2"
+            title="Bulk upload employees from Excel or CSV"
+          >
+            <i className="bi bi-file-earmark-spreadsheet"></i>
+            <span>Bulk Import</span>
           </button>
           <button
             onClick={() => {
@@ -315,7 +329,10 @@ const EmployeeManagement = () => {
                 placeholder="Search by name, ID or department..."
                 className="form-control app-input ps-5 py-2"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
           </div>
@@ -325,7 +342,10 @@ const EmployeeManagement = () => {
               <select
                 className="form-select app-select py-2"
                 value={deptFilter}
-                onChange={(e) => setDeptFilter(e.target.value)}
+                onChange={(e) => {
+                  setDeptFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
               >
                 <option value="All">All Departments</option>
                 {departments.map((dept) => (
@@ -387,7 +407,12 @@ const EmployeeManagement = () => {
                   </td>
                 </tr>
               ) : (
-                filteredEmployees.map((emp) => (
+                filteredEmployees
+                  .slice(
+                    (Math.min(currentPage, Math.max(1, Math.ceil(filteredEmployees.length / pageSize))) - 1) * pageSize,
+                    Math.min(currentPage, Math.max(1, Math.ceil(filteredEmployees.length / pageSize))) * pageSize
+                  )
+                  .map((emp) => (
                   <tr key={emp.id}>
                     <td>
                       <div className="d-flex align-items-center gap-3">
@@ -493,6 +518,20 @@ const EmployeeManagement = () => {
             </tbody>
           </table>
         </div>
+        {!loading && (
+          <PaginationFooter
+            totalItems={filteredEmployees.length}
+            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(filteredEmployees.length / pageSize)))}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+            itemLabel="employees"
+            selectId="employees-page-size"
+          />
+        )}
       </div>
 
       {/* Add / Edit Employee Modal */}
@@ -646,6 +685,15 @@ const EmployeeManagement = () => {
           </div>
         </div>
       )}
+
+      {/* Bulk Employee Import Modal */}
+      <BulkEmployeeImportModal
+        isOpen={isBulkModalOpen}
+        onClose={() => setIsBulkModalOpen(false)}
+        existingEmployees={employees}
+        adminId={user?.id}
+        onImported={fetchEmployees}
+      />
     </div>
   );
 };

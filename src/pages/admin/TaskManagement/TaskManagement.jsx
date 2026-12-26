@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
+import PaginationFooter from '../../../components/PaginationFooter';
 import {
   fetchAllAdminTasks,
   createEmployeeTask,
@@ -33,6 +34,8 @@ const TaskManagement = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [employeeFilter, setEmployeeFilter] = useState('All');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [formData, setFormData] = useState({
     employee_id: '',
@@ -172,6 +175,12 @@ const TaskManagement = () => {
       emp?.name?.toLowerCase().includes(term);
     return matchesStatus && matchesEmp && matchesSearch;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredTasks.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, filteredTasks.length);
+  const paginatedTasks = filteredTasks.slice(startIndex, endIndex);
 
   return (
     <div className="container-fluid py-2">
@@ -331,7 +340,10 @@ const TaskManagement = () => {
               <input
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
                 placeholder="Search task title, comment, or employee..."
                 className="form-control app-input ps-5 py-2"
               />
@@ -341,7 +353,10 @@ const TaskManagement = () => {
             <select
               className="form-select app-select py-2"
               value={employeeFilter}
-              onChange={(e) => setEmployeeFilter(e.target.value)}
+              onChange={(e) => {
+                setEmployeeFilter(e.target.value);
+                setCurrentPage(1);
+              }}
             >
               <option value="All">All Employees</option>
               {employees.map((emp) => (
@@ -357,7 +372,10 @@ const TaskManagement = () => {
                 <button
                   key={st}
                   type="button"
-                  onClick={() => setStatusFilter(st)}
+                  onClick={() => {
+                    setStatusFilter(st);
+                    setCurrentPage(1);
+                  }}
                   className={`segmented-tab-btn py-2 px-2 ${statusFilter === st ? 'active' : ''}`}
                   style={{ fontSize: '12px' }}
                 >
@@ -416,7 +434,7 @@ const TaskManagement = () => {
                   </td>
                 </tr>
               ) : (
-                filteredTasks.map((task) => {
+                paginatedTasks.map((task) => {
                   const emp = employeeMap[task.employee_id];
                   const isDone = task.status === 'completed';
                   const isWorking = task.status === 'in_progress';
@@ -514,6 +532,21 @@ const TaskManagement = () => {
             </tbody>
           </table>
         </div>
+
+        {!loading && (
+          <PaginationFooter
+            totalItems={filteredTasks.length}
+            currentPage={safeCurrentPage}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+            itemLabel="tasks"
+            selectId="tasks-page-size"
+          />
+        )}
       </div>
 
       {/* Assign New Task Modal */}

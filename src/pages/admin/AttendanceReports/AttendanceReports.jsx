@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
 import { getLocalDateStr } from '../../../utils/dateUtils';
+import PaginationFooter from '../../../components/PaginationFooter';
 
 const isPastShiftEndToday = (endTime, dateStr) => {
   if (!endTime) return false;
@@ -23,6 +24,8 @@ const AttendanceReports = () => {
   const [dateFilter, setDateFilter] = useState(() => getLocalDateStr());
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -99,6 +102,13 @@ const AttendanceReports = () => {
     const matchesStatus = statusFilter === 'All' || rec.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedRecords = filtered.slice(
+    (safeCurrentPage - 1) * pageSize,
+    safeCurrentPage * pageSize
+  );
 
   const presentCount = mergedRecords.filter((r) => r.status === 'Present').length;
   const lateCount = mergedRecords.filter((r) => r.status === 'Late').length;
@@ -215,7 +225,10 @@ const AttendanceReports = () => {
                 type="date"
                 className="form-control app-input ps-5 py-2"
                 value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value)}
+                onChange={(e) => {
+                  setDateFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
           </div>
@@ -227,7 +240,10 @@ const AttendanceReports = () => {
                 placeholder="Search by name, ID or department..."
                 className="form-control app-input ps-5 py-2"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
               />
             </div>
           </div>
@@ -237,7 +253,10 @@ const AttendanceReports = () => {
                 <button
                   key={s}
                   type="button"
-                  onClick={() => setStatusFilter(s)}
+                  onClick={() => {
+                    setStatusFilter(s);
+                    setCurrentPage(1);
+                  }}
                   className={`segmented-tab-btn py-2 px-2 ${statusFilter === s ? 'active' : ''}`}
                   style={{ fontSize: '12px' }}
                 >
@@ -295,7 +314,7 @@ const AttendanceReports = () => {
                   </td>
                 </tr>
               ) : (
-                filtered.map((rec) => (
+                paginatedRecords.map((rec) => (
                   <tr key={rec.id}>
                     <td>
                       <div className="d-flex align-items-center gap-3">
@@ -382,17 +401,23 @@ const AttendanceReports = () => {
         </div>
 
         {!loading && (
-          <div
-            className="px-4 py-3 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small text-theme-muted"
-            style={{ backgroundColor: 'var(--bg-surface-soft)', borderTop: '1px solid var(--border-subtle)' }}
-          >
-            <span>
-              Showing {filtered.length} of {allEmployees.length} employees
-            </span>
-            <span>
-              Date: {new Date(dateFilter).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-            </span>
-          </div>
+          <PaginationFooter
+            totalItems={filtered.length}
+            currentPage={safeCurrentPage}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+            itemLabel="employees"
+            selectId="attendance-page-size"
+            extraRight={
+              <span>
+                • Date: {new Date(dateFilter).toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+              </span>
+            }
+          />
         )}
       </div>
     </div>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
 import { getLocalDateStr } from '../../../utils/dateUtils';
+import PaginationFooter from '../../../components/PaginationFooter';
 import {
   AreaChart,
   Area,
@@ -61,6 +62,8 @@ const DashboardOverview = () => {
   const [weeklyData, setWeeklyData] = useState([]);
   const [deptData, setDeptData] = useState([]);
   const [recentLogins, setRecentLogins] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const fetchStats = useCallback(async () => {
     setLoading(true);
@@ -129,7 +132,7 @@ const DashboardOverview = () => {
           deptMap[dept] = (deptMap[dept] || 0) + 1;
         }
 
-        if (recent.length < 5) {
+        if (recent.length < 50) {
           recent.push({
             name: emp?.name || 'Unknown',
             time: att.login_time
@@ -298,8 +301,13 @@ const DashboardOverview = () => {
             </thead>
             <tbody>
               {recentLogins.length > 0 ? (
-                recentLogins.map((row, i) => (
-                  <tr key={i}>
+                recentLogins
+                  .slice(
+                    (Math.min(currentPage, Math.max(1, Math.ceil(recentLogins.length / pageSize))) - 1) * pageSize,
+                    Math.min(currentPage, Math.max(1, Math.ceil(recentLogins.length / pageSize))) * pageSize
+                  )
+                  .map((row, i) => (
+                  <tr key={`${currentPage}-${i}`}>
                     <td className="fw-semibold">{row.name}</td>
                     <td className="text-theme-secondary">{row.time}</td>
                     <td>
@@ -329,6 +337,20 @@ const DashboardOverview = () => {
             </tbody>
           </table>
         </div>
+        {!loading && (
+          <PaginationFooter
+            totalItems={recentLogins.length}
+            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(recentLogins.length / pageSize)))}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+            itemLabel="logins"
+            selectId="recent-logins-page-size"
+          />
+        )}
       </div>
     </div>
   );
