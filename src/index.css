@@ -895,84 +895,26 @@ img, video, svg {
   pointer-events: none;
 }
 
-.ecosystem-mega-title {
-  font-family: "Inter", sans-serif !important;
-  font-weight: 900 !important;
-  font-size: clamp(2.5rem, 6.2vw, 5.2rem);
-  line-height: 0.94;
-  letter-spacing: -0.04em;
-  text-transform: uppercase;
-  background: linear-gradient(180deg, #FFFFFF 0%, #C6EEF0 55%, #85CED1 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.35));
-}
-
 .ecosystem-script-accent {
   font-family: "Playfair Display", Georgia, serif !important;
   font-style: italic;
   font-weight: 700 !important;
-  font-size: clamp(1.55rem, 3.2vw, 2.75rem);
   color: #85CED1;
   text-shadow: 0 0 26px rgba(133, 206, 209, 0.65);
   letter-spacing: -0.01em;
 }
 
-.ecosystem-float-chip {
-  position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 15px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(133, 206, 209, 0.36);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  color: #F2FBFB;
-  font-size: 12px;
-  font-weight: 600;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
-  z-index: 6;
-}
-
-.ecosystem-float-chip i {
-  color: #85CED1;
-  font-size: 14px;
-}
-
-.ecosystem-stage:hover .ecosystem-mega-title {
-  transform: scale(1.02);
-  filter: drop-shadow(0 18px 36px rgba(133, 206, 209, 0.45));
-}
-
-.ecosystem-mega-title {
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
-}
-
+/* Hover lift & spotlight used by Our Platform and Workflow cards */
 .ecosystem-device-hover {
   transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
   cursor: pointer;
 }
 
 .ecosystem-device-hover:hover {
-  transform: translateY(-10px) scale(1.06) rotate(0deg) !important;
+  transform: translateY(-10px) scale(1.04) !important;
   box-shadow: 0 26px 56px -10px rgba(133, 206, 209, 0.55) !important;
   border-color: rgba(133, 206, 209, 0.9) !important;
   z-index: 12 !important;
-}
-
-.ecosystem-float-chip {
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-  cursor: pointer;
-}
-
-.ecosystem-float-chip:hover {
-  transform: translateY(-6px) scale(1.08) !important;
-  background: rgba(133, 206, 209, 0.26);
-  border-color: #85CED1;
-  box-shadow: 0 18px 38px rgba(133, 206, 209, 0.42);
 }
 
 .ecosystem-spotlight {
@@ -996,83 +938,6 @@ img, video, svg {
     border-radius: 22px;
     padding: 2.25rem 1.25rem !important;
   }
-
-  .ecosystem-float-chip {
-    display: none !important;
-  }
-}
-
-/* =========================================================
-   Reference-Inspired Polish: Platform Cards, Hero Rail & CTA
-   ========================================================= */
-.platform-card {
-  background: linear-gradient(180deg, #FFFFFF 0%, #F1F9FA 100%);
-  border: 1px solid rgba(133, 206, 209, 0.36);
-  border-radius: 22px;
-  padding: 1.5rem;
-  box-shadow: 0 10px 28px -16px rgba(15, 61, 67, 0.14);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
-}
-
-.platform-card:hover {
-  transform: translateY(-6px);
-  border-color: var(--brand-aqua);
-  box-shadow: 0 20px 44px -16px rgba(15, 61, 67, 0.22);
-}
-
-.platform-icon-box {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, rgba(133, 206, 209, 0.34), rgba(133, 206, 209, 0.16));
-  color: var(--brand-primary);
-  font-size: 21px;
-  border: 1px solid rgba(133, 206, 209, 0.38);
-}
-
-[data-theme='dark'] .platform-card {
-  background: linear-gradient(180deg, #0F2528 0%, #102B30 100%);
-  border-color: rgba(133, 206, 209, 0.20);
-}
-
-.hero-rail-chip {
-  width: 72px;
-  padding: 10px 6px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(133, 206, 209, 0.42);
-  box-shadow: 0 10px 24px -10px rgba(15, 61, 67, 0.16);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--text-primary);
-  transition: transform 0.25s ease, border-color 0.25s ease;
-}
-
-.hero-rail-chip:hover {
-  transform: translateX(-4px) scale(1.05);
-  border-color: var(--brand-primary);
-}
-
-[data-theme='dark'] .hero-rail-chip {
-  background: rgba(15, 37, 40, 0.92);
-  border-color: rgba(133, 206, 209, 0.28);
-}
-
-.cta-banner-dark {
-  background:
-    radial-gradient(circle at 18% 50%, rgba(133, 206, 209, 0.28) 0%, transparent 45%),
-    radial-gradient(circle at 86% 25%, rgba(20, 154, 159, 0.26) 0%, transparent 42%),
-    linear-gradient(135deg, #08272D 0%, #0F3D43 55%, #072227 100%);
-  border: 1px solid rgba(133, 206, 209, 0.28);
-  border-radius: 30px;
-  box-shadow: 0 28px 64px -20px rgba(7, 31, 36, 0.55);
 }
 
 /* Respect reduced motion preferences */
