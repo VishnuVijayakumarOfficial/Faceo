@@ -19,10 +19,6 @@ const Home = () => {
   const homeRef = useRef(null);
   const progressBarRef = useRef(null);
   const heroVisualRef = useRef(null);
-  const ecosystemRef = useRef(null);
-  const lapRef = useRef(null);
-  const tabRef = useRef(null);
-  const phoneRef = useRef(null);
 
   useGSAP(
     () => {
@@ -74,40 +70,9 @@ const Home = () => {
         clearProps: 'transform',
       });
 
-      // 4. Ecosystem cross-device scrubbed timeline
-      if (ecosystemRef.current && lapRef.current && tabRef.current && phoneRef.current) {
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: ecosystemRef.current,
-            start: 'top 78%',
-            end: 'center center',
-            scrub: 1.2,
-          },
-        });
-
-        tl.fromTo(
-          lapRef.current,
-          { y: 60, opacity: 0.4, scale: 0.92 },
-          { y: 0, opacity: 1, scale: 1, duration: 1, ease: 'power2.out' },
-          0
-        )
-          .fromTo(
-            tabRef.current,
-            { x: -50, y: 40, opacity: 0.2, rotate: -6 },
-            { x: 0, y: 0, opacity: 1, rotate: -3, duration: 1, ease: 'power2.out' },
-            0.1
-          )
-          .fromTo(
-            phoneRef.current,
-            { x: 50, y: 50, opacity: 0.2, rotate: 8 },
-            { x: 0, y: 0, opacity: 1, rotate: 4, duration: 1, ease: 'power2.out' },
-            0.15
-          );
-      }
-
-      // 5. Scroll-triggered staggered reveals for product cards & sections
+      // 4. Scroll-triggered staggered reveals for product cards & sections
       const revealGroups = [
-        { trigger: '#ecosystem', targets: '.gsap-device-card', y: 32 },
+        { trigger: '#platform-strip', targets: '.gsap-platform-card', y: 28 },
         { trigger: '#features', targets: '.gsap-feature-card', y: 28 },
         { trigger: '#workflow', targets: '.gsap-workflow-card', y: 34 },
         { trigger: '#login-section', targets: '.gsap-login-reveal', y: 30 },
@@ -167,6 +132,7 @@ const Home = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [stageMouse, setStageMouse] = useState({ x: 50, y: 50, active: false });
   const [error, setError] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('error') === 'deactivated') {
@@ -252,10 +218,10 @@ const Home = () => {
     { icon: 'bi-person-bounding-box', text: 'On-Click Face ID Verification' },
     { icon: 'bi-clock-history', text: 'Late Attendance Detection' },
     { icon: 'bi-list-check', text: 'Admin-Only Task Assignment' },
-    { icon: 'bi-chat-square-check', text: 'Locked Closing Comments' },
+    { icon: 'bi-chat-square-text-fill', text: 'Timestamped Task Comments' },
     { icon: 'bi-person-check', text: 'Free Employees Availability' },
     { icon: 'bi-camera-video', text: 'Google Meet Pop-Up Alerts' },
-    { icon: 'bi-stars', text: 'Built-In Workforce AI' },
+    { icon: 'bi-stars', text: 'Built-In FarAi' },
     { icon: 'bi-file-earmark-spreadsheet', text: 'One-Click CSV Reports' },
   ];
 
@@ -269,20 +235,23 @@ const Home = () => {
       />
 
       {/* Product Navbar */}
-      <nav className="navbar navbar-expand-lg fixed-top app-navbar py-3">
-        <div className="container">
-          <a className="navbar-brand d-flex align-items-center gap-2 text-decoration-none" href="#hero">
-            <BrandLogo size="md" />
-          </a>
+      <nav className="navbar navbar-expand-lg fixed-top app-navbar py-2">
+        <div className="container d-flex align-items-center justify-content-between">
+          <div className="d-flex align-items-center" style={{ flex: '1 1 0' }}>
+            <a className="navbar-brand d-flex align-items-center gap-2 text-decoration-none py-0 me-0" href="#hero">
+              <BrandLogo size="md" />
+            </a>
+          </div>
 
-          <div className="d-none d-lg-flex align-items-center gap-1 mx-auto">
-            <a href="#ecosystem" className="app-nav-link">Ecosystem</a>
-            <a href="#features" className="app-nav-link">Capabilities</a>
-            <a href="#workflow" className="app-nav-link">How It Works</a>
+          <div className="d-none d-lg-flex align-items-center justify-content-center gap-1">
+            <a href="#platform-strip" className="app-nav-link">Features</a>
+            <a href="#hero" className="app-nav-link">Face ID</a>
+            <a href="#features" className="app-nav-link">FarAi</a>
+            <a href="#workflow" className="app-nav-link">Workflow</a>
             <a href="#login-section" className="app-nav-link">Portal</a>
           </div>
 
-          <div className="d-flex align-items-center gap-2">
+          <div className="d-flex align-items-center justify-content-end gap-2" style={{ flex: '1 1 0' }}>
             <ThemeToggle />
             <button
               type="button"
@@ -337,7 +306,7 @@ const Home = () => {
                     </span>
                   </div>
                   <p className="small text-theme-secondary mb-0">
-                    All-in-one platform for Face ID Attendance, Late Tracking, Task Assignment, Locked Comments, Google Meet Alerts &amp; Workforce AI.
+                    All-in-one platform for Face ID Attendance, Late Tracking, Task Assignment, Timestamped Task Comments, Google Meet Alerts &amp; FarAi.
                   </p>
                 </div>
               </div>
@@ -379,11 +348,11 @@ const Home = () => {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.65, delay: 0.08 }}
                   className="display-3 fw-bold mb-4 text-theme-primary"
-                  style={{ letterSpacing: '-1.5px', lineHeight: 1.08 }}
+                  style={{ letterSpacing: '-1.5px', lineHeight: 1.06 }}
                 >
-                  Contactless Face <br />
-                  Attendance,{' '}
-                  <span className="text-gradient fst-italic">Perfected.</span>
+                  The Future of <br />
+                  Workforce{' '}
+                  <span className="text-gradient fst-italic">Intelligence.</span>
                 </motion.h1>
 
                 <motion.p
@@ -391,12 +360,10 @@ const Home = () => {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.65, delay: 0.16 }}
                   className="lead text-theme-secondary mb-4"
-                  style={{ fontSize: '1.15rem', lineHeight: 1.7, maxWidth: '540px' }}
+                  style={{ fontSize: '1.12rem', lineHeight: 1.7, maxWidth: '520px' }}
                 >
-                  Eliminate badge-sharing and manual timesheets. FAIR AI brings together on-click
-                  Face ID check-ins, late attendance tracking, admin-only task assignments with
-                  locked closing comments, Free Employees visibility, Google Meet alerts, and
-                  built-in Workforce AI.
+                  Smart Face ID attendance, seamless task management, late tracking,
+                  Google Meet alerts, and instant <strong>FarAi</strong> insights — all in one platform.
                 </motion.p>
 
                 <motion.div
@@ -407,21 +374,22 @@ const Home = () => {
                 >
                   <button
                     type="button"
-                    onClick={() => scrollToSection('login-section', 'employee')}
-                    className="btn app-btn-primary btn-lg px-4 py-3 d-inline-flex align-items-center gap-2"
+                    onClick={() => scrollToSection('platform-strip')}
+                    className="btn app-btn-primary btn-lg rounded-pill px-4 py-3 d-inline-flex align-items-center gap-2"
                     style={{ fontSize: '15px' }}
                   >
-                    <span>Launch Portal</span>
+                    <span>Explore Platform</span>
                     <i className="bi bi-arrow-right"></i>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => scrollToSection('workflow')}
-                    className="btn btn-link text-decoration-none text-theme-secondary fw-semibold px-2"
-                    style={{ fontSize: '14px' }}
+                    className="btn app-btn-outline btn-lg rounded-pill px-4 py-3 d-inline-flex align-items-center gap-2"
+                    style={{ fontSize: '14.5px', backgroundColor: 'var(--bg-surface)' }}
                   >
-                    See How It Works
+                    <i className="bi bi-play-circle-fill text-brand"></i>
+                    <span>See How It Works</span>
                   </button>
                 </motion.div>
 
@@ -435,7 +403,7 @@ const Home = () => {
                 >
                   {[
                     { value: '< 0.3s', label: 'Verification Speed' },
-                    { value: '128-D', label: 'Neural Vectors' },
+                    { value: 'Face Lock', label: 'Verified Match' },
                     { value: '100%', label: 'Browser-Side AI' },
                     { value: 'Zero', label: 'Extra Hardware' },
                   ].map((metric, idx) => (
@@ -499,10 +467,10 @@ const Home = () => {
                       >
                         <div className="text-white">
                           <div className="small fw-semibold" style={{ fontSize: '12px' }}>
-                            TinyFaceDetector • 68 Landmarks
+                            AI Face Scan • Live Verification
                           </div>
-                          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.7)' }}>
-                            Euclidean distance: 0.27 &lt; 0.60 threshold
+                          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.75)' }}>
+                            High-confidence face match verified
                           </div>
                         </div>
                         <span
@@ -550,9 +518,107 @@ const Home = () => {
                     <div>
                       <div className="fw-bold text-accent" style={{ fontSize: '12px' }}>Identity Verified • 99.4%</div>
                       <div className="fw-bold text-theme-primary" style={{ fontSize: '15px' }}>Checked In 09:02 AM</div>
-                      <div className="text-theme-muted" style={{ fontSize: '10px' }}>Synced to Supabase Cloud</div>
+                      <div className="text-theme-muted" style={{ fontSize: '10px' }}>Synced to Cloud</div>
                     </div>
                   </motion.div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 1.5 One Platform. Complete Control. (Cosmic-Teal & Aqua Splash Theme) */}
+        <section
+          id="platform-strip"
+          className="py-5 px-3"
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * 100;
+            const y = ((e.clientY - rect.top) / rect.height) * 100;
+            setStageMouse({ x, y, active: true });
+          }}
+          onMouseLeave={() => setStageMouse((prev) => ({ ...prev, active: false }))}
+        >
+          <div className="container">
+            <div className="ecosystem-stage p-4 p-md-5" style={{ minHeight: 'auto' }}>
+              <div
+                className="ecosystem-spotlight"
+                style={{
+                  background: stageMouse.active
+                    ? `radial-gradient(460px circle at ${stageMouse.x}% ${stageMouse.y}%, rgba(133, 206, 209, 0.24), transparent 65%)`
+                    : 'none',
+                }}
+              />
+              <div className="ecosystem-stage-grid"></div>
+
+              <div className="position-relative" style={{ zIndex: 5 }}>
+                <div className="text-center mb-4">
+                  <div
+                    className="d-inline-flex align-items-center gap-2 rounded-pill px-3 py-2 mb-3"
+                    style={{
+                      backgroundColor: 'rgba(133, 206, 209, 0.16)',
+                      border: '1px solid rgba(133, 206, 209, 0.36)',
+                      color: '#C6EEF0',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      letterSpacing: '0.06em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    <span className="live-dot"></span>
+                    <span>Our Platform</span>
+                  </div>
+                  <h2 className="display-4 fw-bold mb-2" style={{ color: '#FFFFFF', letterSpacing: '-1px' }}>
+                    One Platform. <span className="ecosystem-script-accent" style={{ fontSize: 'inherit' }}>Complete Control.</span>
+                  </h2>
+                  <p className="mx-auto mb-0" style={{ maxWidth: '580px', color: 'rgba(240, 250, 251, 0.80)' }}>
+                    Powerful features to manage your workforce, attendance, tasks, and sites cleanly and securely.
+                  </p>
+                </div>
+
+                <div className="row g-4 mt-1">
+                  {[
+                    { icon: 'bi-person-bounding-box', title: 'Face ID', desc: 'Contactless biometric verification with strict registered face lock.', target: 'hero' },
+                    { icon: 'bi-calendar2-check', title: 'Attendance', desc: 'Real-time attendance tracking, shift windows, and auto late detection.', target: 'workflow' },
+                    { icon: 'bi-list-check', title: 'Task Management', desc: 'Admin-only assignments, timestamped comments & free crew view.', target: 'workflow' },
+                    { icon: 'bi-bar-chart-line', title: 'FarAi', desc: 'Instant AI insights over live employees, logs, and task reports.', target: 'features' },
+                  ].map((item) => (
+                    <div className="col-sm-6 col-lg-3 gsap-platform-card" key={item.title}>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSection(item.target)}
+                        className="w-100 h-100 p-4 rounded-4 text-start d-flex flex-column ecosystem-device-hover"
+                        style={{
+                          background: 'rgba(255, 255, 255, 0.08)',
+                          border: '1px solid rgba(133, 206, 209, 0.30)',
+                          backdropFilter: 'blur(14px)',
+                          WebkitBackdropFilter: 'blur(14px)',
+                        }}
+                      >
+                        <div
+                          className="rounded-3 d-inline-flex align-items-center justify-content-center mb-3"
+                          style={{
+                            width: '48px',
+                            height: '48px',
+                            backgroundColor: 'rgba(133, 206, 209, 0.18)',
+                            color: '#85CED1',
+                            border: '1px solid rgba(133, 206, 209, 0.32)',
+                            fontSize: '21px',
+                          }}
+                        >
+                          <i className={`bi ${item.icon}`}></i>
+                        </div>
+                        <h5 className="fw-bold mb-2" style={{ color: '#F2FBFB' }}>{item.title}</h5>
+                        <p className="small mb-3 flex-grow-1" style={{ color: 'rgba(240, 250, 251, 0.78)', lineHeight: 1.6 }}>
+                          {item.desc}
+                        </p>
+                        <span className="small fw-bold d-inline-flex align-items-center gap-1" style={{ color: '#85CED1' }}>
+                          <span>Learn More</span>
+                          <i className="bi bi-arrow-right"></i>
+                        </span>
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -577,100 +643,6 @@ const Home = () => {
             ))}
           </div>
         </div>
-
-        {/* 2. Cross-Device Ecosystem Section */}
-        <section id="ecosystem" ref={ecosystemRef} className="py-5 position-relative" style={{ paddingTop: '96px', paddingBottom: '96px' }}>
-          <div className="container py-5">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="text-center mb-5"
-            >
-              <div className="app-badge-brand mb-3">
-                <i className="bi bi-laptop"></i>
-                <span>Cross-Device Ecosystem</span>
-              </div>
-              <h2 className="display-4 fw-bold mb-3 text-theme-primary" style={{ letterSpacing: '-1px' }}>
-                Access <span className="text-gradient">Anywhere</span>
-              </h2>
-              <p className="lead text-theme-secondary mx-auto" style={{ maxWidth: '620px' }}>
-                Deploy FARAI on office kiosk tablets, employee smartphones, or desktop browsers—every
-                check-in syncs instantaneously.
-              </p>
-            </motion.div>
-
-            {/* Contained Responsive Device Stage */}
-            <div
-              className="app-surface p-4 p-md-5 position-relative overflow-hidden mb-5"
-              style={{
-                borderRadius: '28px',
-                background: 'linear-gradient(145deg, var(--bg-surface) 0%, var(--bg-surface-soft) 100%)',
-              }}
-            >
-              <div
-                className="position-relative d-flex align-items-center justify-content-center mx-auto"
-                style={{ minHeight: '360px', maxWidth: '920px' }}
-              >
-                <img
-                  ref={tabRef}
-                  src="/tab.png"
-                  alt="Tablet Kiosk View"
-                  className="position-relative d-none d-md-block shadow-lg rounded-4"
-                  style={{ width: '27%', marginRight: '-5%', zIndex: 2, border: '1px solid var(--border-subtle)' }}
-                />
-                <img
-                  ref={lapRef}
-                  src="/lap.png"
-                  alt="Desktop Console View"
-                  className="position-relative shadow-lg rounded-4"
-                  style={{ width: '56%', maxWidth: '500px', zIndex: 3, border: '1px solid var(--border-subtle)' }}
-                />
-                <img
-                  ref={phoneRef}
-                  src="/phone.png"
-                  alt="Mobile Employee View"
-                  className="position-relative d-none d-sm-block shadow-lg rounded-4"
-                  style={{ width: '17%', marginLeft: '-4%', zIndex: 4, border: '1px solid var(--border-subtle)' }}
-                />
-              </div>
-            </div>
-
-            <div className="row g-4">
-              {[
-                {
-                  icon: 'bi-laptop',
-                  title: 'Desktop Admin Suite',
-                  desc: 'Manage teams, configure shift hours, monitor live arrivals, and export audited CSV reports.',
-                },
-                {
-                  icon: 'bi-tablet',
-                  title: 'Lobby Tablet Kiosk',
-                  desc: 'Turn any mounted tablet into a touchless facial recognition terminal at your entrance.',
-                },
-                {
-                  icon: 'bi-phone',
-                  title: 'Mobile Self-Service',
-                  desc: 'Employees enroll their face once, mark daily attendance, and track personal rates on the go.',
-                },
-              ].map((card, i) => (
-                <div key={i} className="col-md-4 gsap-device-card">
-                  <div className="app-surface app-card-hover h-100 p-4">
-                    <div
-                      className="rounded-3 d-inline-flex align-items-center justify-content-center mb-3"
-                      style={{ width: '48px', height: '48px', backgroundColor: 'var(--brand-soft)', color: 'var(--brand-primary)' }}
-                    >
-                      <i className={`bi ${card.icon} fs-5`}></i>
-                    </div>
-                    <h5 className="fw-bold mb-2 text-theme-primary">{card.title}</h5>
-                    <p className="text-theme-secondary mb-0 small" style={{ lineHeight: 1.65 }}>{card.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
 
         {/* 3. Dark Teal Capabilities Section (Aqua Splash Accents) */}
         <section id="features" className="theme-forest-band py-5" style={{ paddingTop: '96px', paddingBottom: '96px' }}>
@@ -705,10 +677,10 @@ const Home = () => {
                     {[
                       { icon: 'bi-person-bounding-box', title: 'On-Click Face ID', desc: 'Camera opens on click & locks to registered face' },
                       { icon: 'bi-clock-history', title: 'Late Attendance', desc: 'Auto-flags check-ins past shift end time' },
-                      { icon: 'bi-list-check', title: 'Task Control & Comments', desc: 'Admin-only assign with locked closing time' },
+                      { icon: 'bi-list-check', title: 'Task Control & Comments', desc: 'Admin-only assign with auto-recorded time' },
                       { icon: 'bi-person-check', title: 'Free Employees View', desc: 'Spot staff with zero active tasks instantly' },
-                      { icon: 'bi-camera-video', title: 'Meet Alerts (MCP)', desc: 'Multi-email invites & live join pop-up alerts' },
-                      { icon: 'bi-stars', title: 'Workforce AI Chat', desc: 'Instant answers on attendance & task status' },
+                      { icon: 'bi-camera-video', title: 'Google Meet Alerts', desc: 'Multi-email invites & live join pop-up alerts' },
+                      { icon: 'bi-stars', title: 'FarAi Chat', desc: 'Instant answers on attendance & task status' },
                     ].map((feat, i) => (
                     <div key={i} className="col-sm-6 gsap-feature-card">
                       <div className="forest-glass-card p-3 h-100">
@@ -790,48 +762,84 @@ const Home = () => {
                   icon: 'bi-person-plus',
                   title: 'Admin Onboarding',
                   desc: 'Register employees with custom departments, designations, credentials, and shift attendance windows.',
+                  previewImg: '/lap.png',
                 },
                 {
                   step: '02',
                   icon: 'bi-camera-video',
                   title: 'Face Verification',
                   desc: 'Camera opens on click to register and verify your face—blocking mismatched check-ins or face swaps.',
+                  previewImg: '/tab.png',
                 },
                 {
                   step: '03',
-                  icon: 'bi-chat-square-check',
+                  icon: 'bi-chat-square-text-fill',
                   title: 'Tasks & Closing Comments',
-                  desc: 'Admins assign tasks; employees complete them with a required comment and auto-locked date & time.',
+                  desc: 'Admins assign tasks; employees complete them with a required comment and auto-recorded date & time.',
+                  previewImg: '/phone.png',
                 },
                 {
                   step: '04',
                   icon: 'bi-file-earmark-spreadsheet',
-                  title: 'My Reports & AI',
-                  desc: 'Closed tasks automatically list in My Reports alongside attendance logs, CSV export, and Workforce AI.',
+                  title: 'My Reports & FarAi',
+                  desc: 'Closed tasks automatically list in My Reports alongside attendance logs, CSV export, and FarAi.',
+                  previewImg: '/workspace.png',
                 },
               ].map((item, idx) => (
                 <div key={idx} className="col-md-6 col-lg-3 gsap-workflow-card">
-                  <div className="app-surface app-card-hover h-100 p-4 d-flex flex-column">
-                    <div className="d-flex align-items-center justify-content-between mb-4">
+                  <div
+                    className="h-100 p-4 rounded-4 d-flex flex-column position-relative overflow-hidden ecosystem-device-hover"
+                    style={{
+                      background:
+                        'radial-gradient(circle at 22% 18%, rgba(133, 206, 209, 0.24) 0%, transparent 55%), linear-gradient(145deg, #071F24 0%, #0E3B42 58%, #072227 100%)',
+                      border: '1px solid rgba(133, 206, 209, 0.30)',
+                      boxShadow: '0 20px 44px -18px rgba(7, 31, 36, 0.50)',
+                    }}
+                  >
+                    <div className="d-flex align-items-center justify-content-between mb-3">
                       <div
                         className="rounded-3 d-flex align-items-center justify-content-center"
-                        style={{ width: '50px', height: '50px', backgroundColor: 'var(--brand-soft)', color: 'var(--brand-primary)' }}
+                        style={{
+                          width: '46px',
+                          height: '46px',
+                          backgroundColor: 'rgba(133, 206, 209, 0.16)',
+                          color: '#85CED1',
+                          border: '1px solid rgba(133, 206, 209, 0.32)',
+                        }}
                       >
-                        <i className={`bi ${item.icon} fs-4`}></i>
+                        <i className={`bi ${item.icon} fs-5`}></i>
                       </div>
                       <span
                         className="fw-bold"
                         style={{
                           fontFamily: '"Playfair Display", serif',
-                          fontSize: '1.75rem',
-                          color: 'var(--brand-aqua)',
+                          fontSize: '1.65rem',
+                          color: 'rgba(133, 206, 209, 0.72)',
                         }}
                       >
                         {item.step}
                       </span>
                     </div>
-                    <h5 className="fw-bold mb-2 text-theme-primary">{item.title}</h5>
-                    <p className="text-theme-secondary small mb-0" style={{ lineHeight: 1.65 }}>{item.desc}</p>
+
+                    <div
+                      className="rounded-3 overflow-hidden mb-3"
+                      style={{
+                        height: '120px',
+                        border: '1px solid rgba(133, 206, 209, 0.25)',
+                        backgroundColor: 'rgba(7, 31, 36, 0.55)',
+                      }}
+                    >
+                      <img
+                        src={item.previewImg}
+                        alt={item.title}
+                        className="w-100 h-100 object-fit-cover"
+                      />
+                    </div>
+
+                    <h5 className="fw-bold mb-2" style={{ color: '#F2FBFB' }}>{item.title}</h5>
+                    <p className="small mb-0 flex-grow-1" style={{ color: 'rgba(240, 250, 251, 0.78)', lineHeight: 1.65 }}>
+                      {item.desc}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -1131,9 +1139,10 @@ const Home = () => {
       >
         <div className="container d-flex flex-column flex-md-row align-items-center justify-content-between gap-3">
           <BrandLogo size="sm" />
-          <div className="d-flex align-items-center gap-4 small text-theme-secondary">
-            <a href="#ecosystem" className="text-decoration-none text-theme-secondary">Ecosystem</a>
-            <a href="#features" className="text-decoration-none text-theme-secondary">Capabilities</a>
+          <div className="d-flex flex-wrap align-items-center justify-content-center gap-3 gap-md-4 small text-theme-secondary">
+            <a href="#platform-strip" className="text-decoration-none text-theme-secondary">Features</a>
+            <a href="#hero" className="text-decoration-none text-theme-secondary">Face ID</a>
+            <a href="#features" className="text-decoration-none text-theme-secondary">FarAi</a>
             <a href="#workflow" className="text-decoration-none text-theme-secondary">Workflow</a>
             <a href="#login-section" className="text-decoration-none text-theme-secondary">Portal</a>
           </div>

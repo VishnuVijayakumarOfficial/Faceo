@@ -1,5 +1,5 @@
 const BrandLogo = ({ size = 'md', subtitle = null, onDark = false }) => {
-  const height = size === 'sm' ? '50px' : size === 'lg' ? '96px' : '64px';
+  const height = size === 'sm' ? '40px' : size === 'lg' ? '84px' : '46px';
 
   return (
     <div className="d-inline-flex align-items-center gap-2 text-decoration-none">

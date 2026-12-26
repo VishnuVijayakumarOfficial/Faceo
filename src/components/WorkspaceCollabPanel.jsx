@@ -430,7 +430,7 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
           </h4>
           <p className="small text-theme-secondary mb-0">
             {isManager
-              ? 'Select employees to invite to the same Google Meet via MCP. They receive a pop-up alert at the scheduled time.'
+              ? 'Select employees to invite to the same Google Meet. They receive a pop-up alert at the scheduled time.'
               : 'View admin-scheduled Google Meet calls. A pop-up alert will appear automatically at meeting time.'}
           </p>
         </div>
@@ -451,7 +451,7 @@ const WorkspaceCollabPanel = ({ role = 'employee' }) => {
         >
           <i className="bi bi-info-circle-fill"></i>
           <span>
-            <code>workspace_events</code> table not found in Supabase yet — meetings &amp; reminders are saved locally in this browser. Run the SQL in <code>README.md</code> to sync across devices.
+            Meetings &amp; reminders are currently saved in this browser only.
           </span>
         </div>
       )}

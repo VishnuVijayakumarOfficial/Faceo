@@ -211,7 +211,7 @@ const TaskManagement = () => {
         >
           <i className="bi bi-info-circle-fill"></i>
           <span>
-            Tasks are currently stored locally in this browser because the <code>employee_tasks</code> table is not yet created in Supabase.
+            Tasks are currently saved in this browser only.
           </span>
         </div>
       )}

@@ -10,7 +10,7 @@ const employeeHighlights = [
     step: '01',
     icon: 'bi-person-bounding-box',
     title: 'Face ID Check-In',
-    desc: 'Mark daily attendance in under 300ms using browser-based neural facial recognition — no badges required.',
+    desc: 'Mark daily attendance in under a second using secure camera-based face verification — no badges required.',
   },
   {
     step: '02',

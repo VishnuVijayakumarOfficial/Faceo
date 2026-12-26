@@ -1,7 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../hooks/useAuth';
 import { fetchOrganizationRagDataset } from '../utils/taskService';
 import { buildRagKnowledgeBase, runHybridRagQuery } from '../utils/hybridRagEngine';
+import {
+  LLM_PROVIDERS,
+  getByokConfig,
+  saveByokConfig,
+  clearByokConfig,
+  buildCompactWorkforceContext,
+  callByokLlm,
+} from '../utils/byokLlmClient';
 
 const STARTER_PROMPTS = [
   'How many employees are working today?',
@@ -42,6 +51,11 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
   const [loadingIndex, setLoadingIndex] = useState(true);
   const [tasksTableMissing, setTasksTableMissing] = useState(false);
   const [input, setInput] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [showKeySettings, setShowKeySettings] = useState(false);
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [byokConfig, setByokConfig] = useState(() => getByokConfig());
+  const [draftConfig, setDraftConfig] = useState(() => getByokConfig());
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
@@ -92,9 +106,31 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleAsk = (questionText) => {
+  const handleSaveKey = (e) => {
+    e.preventDefault();
+    const saved = saveByokConfig(draftConfig);
+    setByokConfig(saved);
+    setDraftConfig(saved);
+    setShowKeySettings(false);
+    if (saved.apiKey) {
+      toast.success(`Connected ${LLM_PROVIDERS[saved.provider]?.label || 'AI'} key for this session!`);
+    } else {
+      toast.success('API key cleared — using built-in instant AI.');
+    }
+  };
+
+  const handleRemoveKey = () => {
+    clearByokConfig();
+    const empty = { provider: 'gemini', apiKey: '', model: '', customEndpoint: '' };
+    setByokConfig(empty);
+    setDraftConfig(empty);
+    setShowKeySettings(false);
+    toast.success('API key removed — switched back to built-in AI.');
+  };
+
+  const handleAsk = async (questionText) => {
     const query = (questionText ?? input).trim();
-    if (!query || !kb) return;
+    if (!query || !kb || isGenerating) return;
 
     const userMsg = {
       id: `u-${crypto.randomUUID()}`,
@@ -102,7 +138,47 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
       text: query,
     };
 
+    setMessages((prev) => [...prev, userMsg]);
+    if (!questionText) setInput('');
+
+    // Instant exact local lookup first (fast baseline & fallback)
     const result = runHybridRagQuery(query, kb);
+
+    // If user configured their own API key (Gemini / ChatGPT / Groq / Custom), enhance with LLM
+    if (byokConfig.apiKey) {
+      setIsGenerating(true);
+      try {
+        const context = buildCompactWorkforceContext(kb, result);
+        const llmAnswer = await callByokLlm({
+          config: byokConfig,
+          question: query,
+          context,
+        });
+        const assistantMsg = {
+          id: `a-${crypto.randomUUID()}`,
+          role: 'assistant',
+          text: llmAnswer,
+          metrics: result.metrics,
+          citations: result.citations,
+        };
+        setMessages((prev) => [...prev, assistantMsg]);
+      } catch (err) {
+        toast.error(`${err.message || 'API call failed'} — showing instant built-in answer.`);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${crypto.randomUUID()}`,
+            role: 'assistant',
+            text: result.answer,
+            metrics: result.metrics,
+            citations: result.citations,
+          },
+        ]);
+      } finally {
+        setIsGenerating(false);
+      }
+      return;
+    }
 
     const assistantMsg = {
       id: `a-${crypto.randomUUID()}`,
@@ -112,8 +188,7 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
       citations: result.citations,
     };
 
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
-    if (!questionText) setInput('');
+    setMessages((prev) => [...prev, assistantMsg]);
   };
 
   const handleSubmit = (e) => {
@@ -152,7 +227,9 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
                 className="badge rounded-pill"
                 style={{ fontSize: '10px', backgroundColor: 'rgba(133, 206, 209, 0.24)', color: '#E8F8F8' }}
               >
-                Live AI
+                {byokConfig.apiKey
+                  ? (LLM_PROVIDERS[byokConfig.provider]?.label || 'Custom AI').split(' ')[0]
+                  : 'Live AI'}
               </span>
             </div>
             <div style={{ fontSize: '11px', opacity: 0.85 }}>
@@ -164,6 +241,24 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
         </div>
 
         <div className="d-flex align-items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setDraftConfig(byokConfig);
+              setShowKeySettings((prev) => !prev);
+            }}
+            title="Connect your own AI API key (Gemini, ChatGPT, Groq, or Custom)"
+            className="btn btn-sm px-2 py-1 rounded-pill d-inline-flex align-items-center gap-1"
+            style={{
+              backgroundColor: byokConfig.apiKey ? 'rgba(133, 206, 209, 0.35)' : 'rgba(255,255,255,0.15)',
+              color: '#FAF6EE',
+              border: '1px solid rgba(255,255,255,0.25)',
+              fontSize: '12px',
+            }}
+          >
+            <i className="bi bi-key-fill"></i>
+            {!compact && <span>{byokConfig.apiKey ? 'Key Active' : 'API Key'}</span>}
+          </button>
           <button
             type="button"
             onClick={loadKnowledgeBase}
@@ -200,6 +295,80 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
         </div>
       </div>
 
+      {/* Optional Gemini API Key Drawer */}
+      {showKeySettings && (
+        <form
+          onSubmit={handleSaveKey}
+          className="p-3"
+          style={{
+            backgroundColor: 'var(--bg-surface-soft)',
+            borderBottom: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div className="d-flex align-items-center justify-content-between mb-2">
+            <span className="small fw-bold text-theme-primary">
+              <i className="bi bi-key-fill text-brand me-1"></i>
+              Optional Gemini API Key
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowKeySettings(false)}
+              className="btn btn-sm p-0 text-theme-muted border-0"
+              aria-label="Close API key settings"
+            >
+              <i className="bi bi-x-lg"></i>
+            </button>
+          </div>
+
+          <div className="position-relative mb-2">
+            <input
+              type={showApiKey ? 'text' : 'password'}
+              className="form-control form-control-sm app-input py-2 pe-5"
+              value={draftConfig.apiKey}
+              onChange={(e) =>
+                setDraftConfig({
+                  provider: 'gemini',
+                  model: 'gemini-2.0-flash',
+                  customEndpoint: '',
+                  apiKey: e.target.value,
+                })
+              }
+              placeholder="Enter your Gemini API key (AIzaSy...)"
+            />
+            <button
+              type="button"
+              onClick={() => setShowApiKey((prev) => !prev)}
+              className="btn btn-link position-absolute top-50 end-0 translate-middle-y me-2 text-theme-muted p-0"
+              aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
+            >
+              <i className={`bi ${showApiKey ? 'bi-eye-slash' : 'bi-eye'}`}></i>
+            </button>
+          </div>
+
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <small className="text-theme-muted" style={{ fontSize: '10.5px' }}>
+              <i className="bi bi-shield-lock me-1"></i>
+              Stored only in this browser session. Leave empty for instant built-in AI.
+            </small>
+            <div className="d-flex gap-2">
+              {byokConfig.apiKey && (
+                <button
+                  type="button"
+                  onClick={handleRemoveKey}
+                  className="btn btn-sm px-2 py-1 rounded-3"
+                  style={{ backgroundColor: 'var(--danger-soft)', color: 'var(--danger)', border: 'none', fontSize: '12px' }}
+                >
+                  Remove
+                </button>
+              )}
+              <button type="submit" className="btn app-btn-primary btn-sm px-3 py-1" style={{ fontSize: '12px' }}>
+                Save Key
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
       {/* Optional Setup Notice if Supabase employee_tasks table is not yet created */}
       {tasksTableMissing && (
         <div
@@ -213,7 +382,7 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
         >
           <i className="bi bi-info-circle-fill"></i>
           <span>
-            <code>employee_tasks</code> table not found in Supabase yet — using local fallback. Run the SQL in <code>README.md</code> to sync tasks across devices.
+            Tasks are currently saved in this browser only.
           </span>
         </div>
       )}
@@ -322,6 +491,17 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
             </div>
           );
         })}
+        {isGenerating && (
+          <div className="d-flex justify-content-start">
+            <div
+              className="px-3 py-2 rounded-4 d-inline-flex align-items-center gap-2 small text-theme-secondary"
+              style={{ backgroundColor: 'var(--bg-surface-soft)', border: '1px solid var(--border-subtle)' }}
+            >
+              <span className="spinner-border spinner-border-sm text-brand" role="status"></span>
+              <span>Generating response with {LLM_PROVIDERS[byokConfig.provider]?.label || 'AI'}...</span>
+            </div>
+          </div>
+        )}
         <div ref={bottomRef} />
       </div>
 
@@ -338,13 +518,13 @@ const AdminRagChat = ({ compact = false, onClose = null }) => {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          disabled={loadingIndex || !kb}
+          disabled={loadingIndex || !kb || isGenerating}
           placeholder="Ask about working employees, attendance, or tasks..."
           className="form-control app-input py-2 px-3"
         />
         <button
           type="submit"
-          disabled={!input.trim() || loadingIndex || !kb}
+          disabled={!input.trim() || loadingIndex || !kb || isGenerating}
           className="btn app-btn-primary px-3 py-2 d-inline-flex align-items-center gap-1"
         >
           <i className="bi bi-send-fill"></i>

@@ -20,7 +20,7 @@ const TopBar = ({ title }) => {
 
   return (
     <header
-      className="px-3 px-md-4 py-3 d-flex align-items-center justify-content-between gap-2"
+      className="px-3 px-md-4 py-2 d-flex align-items-center justify-content-between gap-2"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderBottom: '1px solid var(--border-subtle)',

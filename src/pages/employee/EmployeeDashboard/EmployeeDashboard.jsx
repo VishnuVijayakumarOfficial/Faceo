@@ -600,7 +600,7 @@ const EmployeeDashboard = () => {
                   >
                     <i className="bi bi-info-circle-fill"></i>
                     <span>
-                      Tasks are currently saved locally in this browser because the <code>employee_tasks</code> table has not been created in Supabase yet. Run the SQL in <code>README.md</code> to persist tasks in the cloud.
+                      Tasks are currently saved in this browser only.
                     </span>
                   </div>
                 )}
@@ -747,7 +747,7 @@ const EmployeeDashboard = () => {
                                   className="btn app-btn-primary btn-sm px-3 py-2 rounded-pill d-inline-flex align-items-center gap-1"
                                   style={{ fontSize: '12px' }}
                                 >
-                                  <i className="bi bi-chat-square-check"></i>
+                                  <i className="bi bi-chat-square-text-fill"></i>
                                   <span>Comment &amp; Close</span>
                                 </button>
                               </>
