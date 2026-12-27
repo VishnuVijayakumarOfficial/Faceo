@@ -3,6 +3,13 @@ import { supabase } from '../../../lib/supabase';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../hooks/useAuth';
 import { getLocalDateStr } from '../../../utils/dateUtils';
+import { usePagination } from '../../../hooks/usePagination';
+import {
+  clearDeletedEmployeeCache,
+  markEmployeeDeleted,
+  isDuplicateKeyError,
+  formatDuplicateEmployeeError,
+} from '../../../services/employeeService';
 import PaginationFooter from '../../../components/PaginationFooter';
 import BulkEmployeeImportModal from '../../../components/BulkEmployeeImportModal';
 
@@ -12,8 +19,6 @@ const EmployeeManagement = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [deptFilter, setDeptFilter] = useState('All');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -155,17 +160,6 @@ const EmployeeManagement = () => {
       return;
     }
 
-    const getDuplicateMessage = (error) => {
-      const msg = (error?.message || '').toLowerCase();
-      if (msg.includes('email')) {
-        return 'This email ID already exists for another user.';
-      }
-      if (msg.includes('employee_id')) {
-        return 'This Employee ID already exists for another user.';
-      }
-      return 'This email ID or Employee ID already exists for another user.';
-    };
-
     setLoading(true);
 
     if (editingId) {
@@ -177,8 +171,8 @@ const EmployeeManagement = () => {
         resetForm();
         setEditingId(null);
         toast.success('Employee record updated successfully!');
-      } else if (error.code === '23505' || (error.message || '').toLowerCase().includes('duplicate key')) {
-        toast.error(getDuplicateMessage(error));
+      } else if (isDuplicateKeyError(error)) {
+        toast.error(formatDuplicateEmployeeError(error));
       } else {
         toast.error(`Error updating employee: ${error.message}`);
       }
@@ -192,22 +186,13 @@ const EmployeeManagement = () => {
       const { error } = await supabase.from('employees').insert([payload]);
 
       if (!error) {
-        try {
-          const raw = localStorage.getItem('farai_deleted_employees_v1');
-          const deleted = raw ? JSON.parse(raw) : [];
-          const filtered = deleted.filter(
-            (d) => d.email?.toLowerCase() !== trimmedData.email.toLowerCase()
-          );
-          localStorage.setItem('farai_deleted_employees_v1', JSON.stringify(filtered));
-        } catch {
-          // Ignore storage errors
-        }
+        clearDeletedEmployeeCache([trimmedData.email]);
         setIsModalOpen(false);
         fetchEmployees();
         resetForm();
         toast.success('Employee record created successfully!');
-      } else if (error.code === '23505' || (error.message || '').toLowerCase().includes('duplicate key')) {
-        toast.error(getDuplicateMessage(error));
+      } else if (isDuplicateKeyError(error)) {
+        toast.error(formatDuplicateEmployeeError(error));
       } else {
         toast.error(`Error creating employee: ${error.message}`);
       }
@@ -240,20 +225,7 @@ const EmployeeManagement = () => {
 
     const { error } = await supabase.from('employees').delete().eq('id', id);
     if (!error) {
-      if (targetEmp?.email) {
-        try {
-          const raw = localStorage.getItem('farai_deleted_employees_v1');
-          const deleted = raw ? JSON.parse(raw) : [];
-          deleted.push({
-            email: targetEmp.email.toLowerCase(),
-            employee_id: targetEmp.employee_id || '',
-            deleted_at: new Date().toISOString(),
-          });
-          localStorage.setItem('farai_deleted_employees_v1', JSON.stringify(deleted.slice(-200)));
-        } catch {
-          // Ignore storage errors
-        }
-      }
+      markEmployeeDeleted(targetEmp);
       fetchEmployees();
       toast.success('Employee deleted successfully!');
     } else {
@@ -274,6 +246,15 @@ const EmployeeManagement = () => {
     const matchesDept = deptFilter === 'All' || emp.department?.trim() === deptFilter;
     return matchesSearch && matchesDept;
   });
+
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    paginatedItems: paginatedEmployees,
+    resetPage,
+  } = usePagination(filteredEmployees);
 
   return (
     <div className="container-fluid py-2">
@@ -331,7 +312,7 @@ const EmployeeManagement = () => {
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
-                  setCurrentPage(1);
+                  resetPage();
                 }}
               />
             </div>
@@ -344,7 +325,7 @@ const EmployeeManagement = () => {
                 value={deptFilter}
                 onChange={(e) => {
                   setDeptFilter(e.target.value);
-                  setCurrentPage(1);
+                  resetPage();
                 }}
               >
                 <option value="All">All Departments</option>
@@ -407,12 +388,7 @@ const EmployeeManagement = () => {
                   </td>
                 </tr>
               ) : (
-                filteredEmployees
-                  .slice(
-                    (Math.min(currentPage, Math.max(1, Math.ceil(filteredEmployees.length / pageSize))) - 1) * pageSize,
-                    Math.min(currentPage, Math.max(1, Math.ceil(filteredEmployees.length / pageSize))) * pageSize
-                  )
-                  .map((emp) => (
+                paginatedEmployees.map((emp) => (
                   <tr key={emp.id}>
                     <td>
                       <div className="d-flex align-items-center gap-3">
@@ -521,13 +497,10 @@ const EmployeeManagement = () => {
         {!loading && (
           <PaginationFooter
             totalItems={filteredEmployees.length}
-            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(filteredEmployees.length / pageSize)))}
+            currentPage={currentPage}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setCurrentPage(1);
-            }}
+            onPageSizeChange={setPageSize}
             itemLabel="employees"
             selectId="employees-page-size"
           />

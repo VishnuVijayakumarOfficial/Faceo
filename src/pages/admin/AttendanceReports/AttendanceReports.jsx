@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
 import { getLocalDateStr } from '../../../utils/dateUtils';
+import { usePagination } from '../../../hooks/usePagination';
 import PaginationFooter from '../../../components/PaginationFooter';
 
 const isPastShiftEndToday = (endTime, dateStr) => {
@@ -24,8 +25,6 @@ const AttendanceReports = () => {
   const [dateFilter, setDateFilter] = useState(() => getLocalDateStr());
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -103,12 +102,14 @@ const AttendanceReports = () => {
     return matchesSearch && matchesStatus;
   });
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-  const paginatedRecords = filtered.slice(
-    (safeCurrentPage - 1) * pageSize,
-    safeCurrentPage * pageSize
-  );
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    paginatedItems: paginatedRecords,
+    resetPage,
+  } = usePagination(filtered);
 
   const presentCount = mergedRecords.filter((r) => r.status === 'Present').length;
   const lateCount = mergedRecords.filter((r) => r.status === 'Late').length;
@@ -227,7 +228,7 @@ const AttendanceReports = () => {
                 value={dateFilter}
                 onChange={(e) => {
                   setDateFilter(e.target.value);
-                  setCurrentPage(1);
+                  resetPage();
                 }}
               />
             </div>
@@ -242,7 +243,7 @@ const AttendanceReports = () => {
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
-                  setCurrentPage(1);
+                  resetPage();
                 }}
               />
             </div>
@@ -255,7 +256,7 @@ const AttendanceReports = () => {
                   type="button"
                   onClick={() => {
                     setStatusFilter(s);
-                    setCurrentPage(1);
+                    resetPage();
                   }}
                   className={`segmented-tab-btn py-2 px-2 ${statusFilter === s ? 'active' : ''}`}
                   style={{ fontSize: '12px' }}
@@ -403,13 +404,10 @@ const AttendanceReports = () => {
         {!loading && (
           <PaginationFooter
             totalItems={filtered.length}
-            currentPage={safeCurrentPage}
+            currentPage={currentPage}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setCurrentPage(1);
-            }}
+            onPageSizeChange={setPageSize}
             itemLabel="employees"
             selectId="attendance-page-size"
             extraRight={

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
 import { getLocalDateStr } from '../../../utils/dateUtils';
+import { usePagination } from '../../../hooks/usePagination';
 import PaginationFooter from '../../../components/PaginationFooter';
 import {
   AreaChart,
@@ -62,8 +63,13 @@ const DashboardOverview = () => {
   const [weeklyData, setWeeklyData] = useState([]);
   const [deptData, setDeptData] = useState([]);
   const [recentLogins, setRecentLogins] = useState([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    paginatedItems: paginatedLogins,
+  } = usePagination(recentLogins);
 
   const fetchStats = useCallback(async () => {
     setLoading(true);
@@ -300,13 +306,8 @@ const DashboardOverview = () => {
               </tr>
             </thead>
             <tbody>
-              {recentLogins.length > 0 ? (
-                recentLogins
-                  .slice(
-                    (Math.min(currentPage, Math.max(1, Math.ceil(recentLogins.length / pageSize))) - 1) * pageSize,
-                    Math.min(currentPage, Math.max(1, Math.ceil(recentLogins.length / pageSize))) * pageSize
-                  )
-                  .map((row, i) => (
+              {paginatedLogins.length > 0 ? (
+                paginatedLogins.map((row, i) => (
                   <tr key={`${currentPage}-${i}`}>
                     <td className="fw-semibold">{row.name}</td>
                     <td className="text-theme-secondary">{row.time}</td>
@@ -340,13 +341,10 @@ const DashboardOverview = () => {
         {!loading && (
           <PaginationFooter
             totalItems={recentLogins.length}
-            currentPage={Math.min(currentPage, Math.max(1, Math.ceil(recentLogins.length / pageSize)))}
+            currentPage={currentPage}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setCurrentPage(1);
-            }}
+            onPageSizeChange={setPageSize}
             itemLabel="logins"
             selectId="recent-logins-page-size"
           />

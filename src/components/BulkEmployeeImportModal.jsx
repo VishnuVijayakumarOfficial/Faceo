@@ -1,8 +1,9 @@
 import { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
-import { supabase } from '../lib/supabase';
 import PaginationFooter from './PaginationFooter';
+import { usePagination } from '../hooks/usePagination';
+import { bulkInsertEmployees } from '../services/employeeService';
 
 const normalizeHeader = (key = '') =>
   String(key)
@@ -96,8 +97,14 @@ const BulkEmployeeImportModal = ({ isOpen, onClose, existingEmployees = [], admi
   const [parsedRows, setParsedRows] = useState([]);
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState(null);
-  const [previewPage, setPreviewPage] = useState(1);
-  const [previewPageSize, setPreviewPageSize] = useState(10);
+  const {
+    currentPage: previewPage,
+    setCurrentPage: setPreviewPage,
+    pageSize: previewPageSize,
+    setPageSize: setPreviewPageSize,
+    paginatedItems: visibleRows,
+    resetPage: resetPreviewPage,
+  } = usePagination(parsedRows);
 
   if (!isOpen) return null;
 
@@ -105,7 +112,7 @@ const BulkEmployeeImportModal = ({ isOpen, onClose, existingEmployees = [], admi
     setFileName('');
     setParsedRows([]);
     setImportSummary(null);
-    setPreviewPage(1);
+    resetPreviewPage();
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -256,7 +263,7 @@ const BulkEmployeeImportModal = ({ isOpen, onClose, existingEmployees = [], admi
       setFileName(file.name);
       setParsedRows(validated);
       setImportSummary(null);
-      setPreviewPage(1);
+      resetPreviewPage();
     } catch (err) {
       console.error('Excel parse error:', err);
       toast.error(`Could not read file: ${err.message}`);
@@ -288,69 +295,23 @@ const BulkEmployeeImportModal = ({ isOpen, onClose, existingEmployees = [], admi
       attendance_end_time: row.attendance_end_time,
     }));
 
-    const clearDeletedCache = (importedEmails) => {
-      if (!importedEmails.length) return;
-      try {
-        const lowerSet = new Set(importedEmails.map((e) => e.toLowerCase()));
-        const raw = localStorage.getItem('farai_deleted_employees_v1');
-        const deleted = raw ? JSON.parse(raw) : [];
-        const filtered = deleted.filter((d) => !lowerSet.has(d.email?.toLowerCase()));
-        localStorage.setItem('farai_deleted_employees_v1', JSON.stringify(filtered));
-      } catch {
-        // Ignore storage errors
-      }
-    };
-
     try {
-      const { error } = await supabase.from('employees').insert(payloads);
+      const { inserted, failures } = await bulkInsertEmployees(payloads, validRows);
+      setImportSummary({
+        inserted,
+        failed: invalidRows.length + failures.length,
+        failures,
+      });
 
-      if (!error) {
-        clearDeletedCache(payloads.map((p) => p.email));
-        setImportSummary({
-          inserted: payloads.length,
-          failed: invalidRows.length,
-          failures: [],
-        });
-        toast.success(`Imported ${payloads.length} employee${payloads.length === 1 ? '' : 's'} successfully!`);
+      if (inserted > 0) {
+        const msg =
+          failures.length > 0
+            ? `Imported ${inserted} employee${inserted === 1 ? '' : 's'} (${failures.length} skipped).`
+            : `Imported ${inserted} employee${inserted === 1 ? '' : 's'} successfully!`;
+        toast.success(msg);
         onImported?.();
       } else {
-        // Fallback: insert row by row so valid non-conflicting rows still succeed
-        let insertedCount = 0;
-        const importedEmails = [];
-        const failures = [];
-
-        for (let i = 0; i < payloads.length; i += 1) {
-          const item = payloads[i];
-          const sourceRow = validRows[i];
-          const { error: rowErr } = await supabase.from('employees').insert([item]);
-          if (!rowErr) {
-            insertedCount += 1;
-            importedEmails.push(item.email);
-          } else {
-            const msg = (rowErr.message || '').toLowerCase();
-            const reason =
-              rowErr.code === '23505' || msg.includes('duplicate key')
-                ? msg.includes('email')
-                  ? 'Email already exists in another account'
-                  : 'Employee ID already exists in another account'
-                : rowErr.message;
-            failures.push({ rowNum: sourceRow.rowNum, name: item.name, email: item.email, reason });
-          }
-        }
-
-        clearDeletedCache(importedEmails);
-        setImportSummary({
-          inserted: insertedCount,
-          failed: invalidRows.length + failures.length,
-          failures,
-        });
-
-        if (insertedCount > 0) {
-          toast.success(`Imported ${insertedCount} employee${insertedCount === 1 ? '' : 's'} (${failures.length} skipped).`);
-          onImported?.();
-        } else {
-          toast.error('No employees were imported. Please review the row errors.');
-        }
+        toast.error('No employees were imported. Please review the row errors.');
       }
     } catch (err) {
       toast.error(`Bulk import failed: ${err.message}`);
@@ -358,10 +319,6 @@ const BulkEmployeeImportModal = ({ isOpen, onClose, existingEmployees = [], admi
       setImporting(false);
     }
   };
-
-  const totalPages = Math.max(1, Math.ceil(parsedRows.length / previewPageSize));
-  const safePage = Math.min(previewPage, totalPages);
-  const visibleRows = parsedRows.slice((safePage - 1) * previewPageSize, safePage * previewPageSize);
 
   return (
     <div className="app-modal-backdrop">
@@ -570,13 +527,10 @@ const BulkEmployeeImportModal = ({ isOpen, onClose, existingEmployees = [], admi
               </div>
               <PaginationFooter
                 totalItems={parsedRows.length}
-                currentPage={safePage}
+                currentPage={previewPage}
                 pageSize={previewPageSize}
                 onPageChange={setPreviewPage}
-                onPageSizeChange={(size) => {
-                  setPreviewPageSize(size);
-                  setPreviewPage(1);
-                }}
+                onPageSizeChange={setPreviewPageSize}
                 itemLabel="rows"
                 selectId="bulk-import-page-size"
               />

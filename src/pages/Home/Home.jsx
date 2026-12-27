@@ -359,7 +359,7 @@ const Home = () => {
                   initial={{ opacity: 0, y: 24 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.65, delay: 0.16 }}
-                  className="lead text-theme-secondary mb-4"
+                  className="lead text-theme-secondary mb-2"
                   style={{ fontSize: '1.12rem', lineHeight: 1.7, maxWidth: '520px' }}
                 >
                   Smart Face ID attendance, seamless task management, late tracking,
@@ -370,12 +370,12 @@ const Home = () => {
                   initial={{ opacity: 0, y: 24 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.65, delay: 0.24 }}
-                  className="position-relative mb-4"
-                  style={{ width: '100%', maxWidth: '460px', height: '132px' }}
+                  className="position-relative mb-2"
+                  style={{ width: '100%', maxWidth: '460px', height: '104px' }}
                 >
                   <motion.div
                     animate={{
-                      left: ['0%', 'calc(100% - 116px)', '0%'],
+                      left: ['0%', 'calc(100% - 104px)', '0%'],
                     }}
                     transition={{
                       duration: 5.5,
@@ -384,8 +384,8 @@ const Home = () => {
                     }}
                     style={{
                       position: 'absolute',
-                      bottom: 0,
-                      width: '116px',
+                      bottom: '-4px',
+                      width: '104px',
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
@@ -395,7 +395,7 @@ const Home = () => {
                       src={`${import.meta.env.BASE_URL}robot.gif`}
                       alt="FarAi Robot Assistant"
                       animate={{
-                        y: [0, -8, 0],
+                        y: [0, -6, 0],
                         rotate: [-4, 4, -4],
                       }}
                       transition={{
@@ -404,10 +404,10 @@ const Home = () => {
                         ease: 'easeInOut',
                       }}
                       style={{
-                        width: '116px',
-                        height: '116px',
+                        width: '104px',
+                        height: '104px',
                         objectFit: 'contain',
-                        filter: 'drop-shadow(0 10px 16px rgba(10, 92, 102, 0.24))',
+                        filter: 'drop-shadow(0 8px 14px rgba(10, 92, 102, 0.22))',
                         userSelect: 'none',
                         pointerEvents: 'none',
                       }}
@@ -416,8 +416,8 @@ const Home = () => {
                       animate={{ scaleX: [1, 0.78, 1], opacity: [0.35, 0.16, 0.35] }}
                       transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
                       style={{
-                        width: '68px',
-                        height: '10px',
+                        width: '62px',
+                        height: '9px',
                         borderRadius: '50%',
                         background:
                           'radial-gradient(ellipse at center, rgba(10, 62, 69, 0.45) 0%, transparent 72%)',
@@ -432,7 +432,7 @@ const Home = () => {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.65, delay: 0.34 }}
-                  className="row g-3 pt-4"
+                  className="row g-3 pt-3"
                   style={{ borderTop: '1px solid var(--border-subtle)' }}
                 >
                   {[

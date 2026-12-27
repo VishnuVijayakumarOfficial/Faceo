@@ -4,6 +4,7 @@ import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
 import EmployeeLayout from '../../../components/EmployeeLayout';
 import PaginationFooter from '../../../components/PaginationFooter';
+import { usePagination } from '../../../hooks/usePagination';
 import { fetchEmployeeTasks } from '../../../utils/taskService';
 
 const formatCompletedDate = (iso) => {
@@ -35,10 +36,6 @@ const EmployeeReports = () => {
   const [endDate, setEndDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [taskSearch, setTaskSearch] = useState('');
-  const [attPage, setAttPage] = useState(1);
-  const [attPageSize, setAttPageSize] = useState(10);
-  const [taskPage, setTaskPage] = useState(1);
-  const [taskPageSize, setTaskPageSize] = useState(10);
 
   const fetchData = useCallback(async () => {
     if (!user?.id) return;
@@ -111,6 +108,9 @@ const EmployeeReports = () => {
       t.assigned_by?.toLowerCase().includes(term)
     );
   });
+
+  const attPagination = usePagination(filteredRecords);
+  const taskPagination = usePagination(filteredCompletedTasks);
 
   const presentCount = history.filter((r) => r.status === 'Present').length;
   const absentCount = history.filter((r) => r.status === 'Absent').length;
@@ -256,7 +256,7 @@ const EmployeeReports = () => {
                   value={startDate}
                   onChange={(e) => {
                     setStartDate(e.target.value);
-                    setAttPage(1);
+                    attPagination.resetPage();
                   }}
                 />
               </div>
@@ -268,7 +268,7 @@ const EmployeeReports = () => {
                   value={endDate}
                   onChange={(e) => {
                     setEndDate(e.target.value);
-                    setAttPage(1);
+                    attPagination.resetPage();
                   }}
                 />
               </div>
@@ -281,7 +281,7 @@ const EmployeeReports = () => {
                       type="button"
                       onClick={() => {
                         setStatusFilter(s);
-                        setAttPage(1);
+                        attPagination.resetPage();
                       }}
                       className={`segmented-tab-btn py-2 ${statusFilter === s ? 'active' : ''}`}
                     >
@@ -337,12 +337,7 @@ const EmployeeReports = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredRecords
-                      .slice(
-                        (Math.min(attPage, Math.max(1, Math.ceil(filteredRecords.length / attPageSize))) - 1) * attPageSize,
-                        Math.min(attPage, Math.max(1, Math.ceil(filteredRecords.length / attPageSize))) * attPageSize
-                      )
-                      .map((rec) => (
+                    attPagination.paginatedItems.map((rec) => (
                       <tr key={rec.id}>
                         <td className="fw-semibold text-theme-primary">
                           {new Date(rec.date).toLocaleDateString('en-GB', {
@@ -406,13 +401,10 @@ const EmployeeReports = () => {
             {!loading && (
               <PaginationFooter
                 totalItems={filteredRecords.length}
-                currentPage={Math.min(attPage, Math.max(1, Math.ceil(filteredRecords.length / attPageSize)))}
-                pageSize={attPageSize}
-                onPageChange={setAttPage}
-                onPageSizeChange={(size) => {
-                  setAttPageSize(size);
-                  setAttPage(1);
-                }}
+                currentPage={attPagination.currentPage}
+                pageSize={attPagination.pageSize}
+                onPageChange={attPagination.setCurrentPage}
+                onPageSizeChange={attPagination.setPageSize}
                 itemLabel="attendance records"
                 selectId="emp-att-page-size"
               />
@@ -479,7 +471,7 @@ const EmployeeReports = () => {
                 value={taskSearch}
                 onChange={(e) => {
                   setTaskSearch(e.target.value);
-                  setTaskPage(1);
+                  taskPagination.resetPage();
                 }}
                 placeholder="Search completed tasks or your closing comments..."
                 className="form-control app-input ps-5 py-2"
@@ -533,12 +525,7 @@ const EmployeeReports = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredCompletedTasks
-                      .slice(
-                        (Math.min(taskPage, Math.max(1, Math.ceil(filteredCompletedTasks.length / taskPageSize))) - 1) * taskPageSize,
-                        Math.min(taskPage, Math.max(1, Math.ceil(filteredCompletedTasks.length / taskPageSize))) * taskPageSize
-                      )
-                      .map((task) => (
+                    taskPagination.paginatedItems.map((task) => (
                       <tr key={task.id}>
                         <td style={{ maxWidth: '280px' }}>
                           <div className="fw-semibold text-theme-primary">{task.title}</div>
@@ -585,13 +572,10 @@ const EmployeeReports = () => {
             {!loading && (
               <PaginationFooter
                 totalItems={filteredCompletedTasks.length}
-                currentPage={Math.min(taskPage, Math.max(1, Math.ceil(filteredCompletedTasks.length / taskPageSize)))}
-                pageSize={taskPageSize}
-                onPageChange={setTaskPage}
-                onPageSizeChange={(size) => {
-                  setTaskPageSize(size);
-                  setTaskPage(1);
-                }}
+                currentPage={taskPagination.currentPage}
+                pageSize={taskPagination.pageSize}
+                onPageChange={taskPagination.setCurrentPage}
+                onPageSizeChange={taskPagination.setPageSize}
                 itemLabel="completed tasks"
                 selectId="emp-tasks-page-size"
               />

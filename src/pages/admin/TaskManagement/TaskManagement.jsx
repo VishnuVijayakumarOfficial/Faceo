@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '../../../lib/supabase';
 import { useAuth } from '../../../hooks/useAuth';
+import { usePagination } from '../../../hooks/usePagination';
 import PaginationFooter from '../../../components/PaginationFooter';
 import {
   fetchAllAdminTasks,
@@ -34,8 +35,6 @@ const TaskManagement = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [employeeFilter, setEmployeeFilter] = useState('All');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
 
   const [formData, setFormData] = useState({
     employee_id: '',
@@ -176,11 +175,14 @@ const TaskManagement = () => {
     return matchesStatus && matchesEmp && matchesSearch;
   });
 
-  const totalPages = Math.max(1, Math.ceil(filteredTasks.length / pageSize));
-  const safeCurrentPage = Math.min(currentPage, totalPages);
-  const startIndex = (safeCurrentPage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, filteredTasks.length);
-  const paginatedTasks = filteredTasks.slice(startIndex, endIndex);
+  const {
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    paginatedItems: paginatedTasks,
+    resetPage,
+  } = usePagination(filteredTasks);
 
   return (
     <div className="container-fluid py-2">
@@ -342,7 +344,7 @@ const TaskManagement = () => {
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
-                  setCurrentPage(1);
+                  resetPage();
                 }}
                 placeholder="Search task title, comment, or employee..."
                 className="form-control app-input ps-5 py-2"
@@ -355,7 +357,7 @@ const TaskManagement = () => {
               value={employeeFilter}
               onChange={(e) => {
                 setEmployeeFilter(e.target.value);
-                setCurrentPage(1);
+                resetPage();
               }}
             >
               <option value="All">All Employees</option>
@@ -374,7 +376,7 @@ const TaskManagement = () => {
                   type="button"
                   onClick={() => {
                     setStatusFilter(st);
-                    setCurrentPage(1);
+                    resetPage();
                   }}
                   className={`segmented-tab-btn py-2 px-2 ${statusFilter === st ? 'active' : ''}`}
                   style={{ fontSize: '12px' }}
@@ -536,13 +538,10 @@ const TaskManagement = () => {
         {!loading && (
           <PaginationFooter
             totalItems={filteredTasks.length}
-            currentPage={safeCurrentPage}
+            currentPage={currentPage}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setCurrentPage(1);
-            }}
+            onPageSizeChange={setPageSize}
             itemLabel="tasks"
             selectId="tasks-page-size"
           />
