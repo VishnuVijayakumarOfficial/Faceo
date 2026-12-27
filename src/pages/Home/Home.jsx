@@ -370,27 +370,61 @@ const Home = () => {
                   initial={{ opacity: 0, y: 24 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.65, delay: 0.24 }}
-                  className="d-flex flex-wrap align-items-center gap-3 mb-5"
+                  className="position-relative mb-4"
+                  style={{ width: '100%', maxWidth: '460px', height: '132px' }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('platform-strip')}
-                    className="btn app-btn-primary btn-lg rounded-pill px-4 py-3 d-inline-flex align-items-center gap-2"
-                    style={{ fontSize: '15px' }}
+                  <motion.div
+                    animate={{
+                      left: ['0%', 'calc(100% - 116px)', '0%'],
+                    }}
+                    transition={{
+                      duration: 5.5,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                    }}
+                    style={{
+                      position: 'absolute',
+                      bottom: 0,
+                      width: '116px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                    }}
                   >
-                    <span>Explore Platform</span>
-                    <i className="bi bi-arrow-right"></i>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => scrollToSection('workflow')}
-                    className="btn app-btn-outline btn-lg rounded-pill px-4 py-3 d-inline-flex align-items-center gap-2"
-                    style={{ fontSize: '14.5px', backgroundColor: 'var(--bg-surface)' }}
-                  >
-                    <i className="bi bi-play-circle-fill text-brand"></i>
-                    <span>See How It Works</span>
-                  </button>
+                    <motion.img
+                      src={`${import.meta.env.BASE_URL}robot.gif`}
+                      alt="FarAi Robot Assistant"
+                      animate={{
+                        y: [0, -8, 0],
+                        rotate: [-4, 4, -4],
+                      }}
+                      transition={{
+                        duration: 1.8,
+                        repeat: Infinity,
+                        ease: 'easeInOut',
+                      }}
+                      style={{
+                        width: '116px',
+                        height: '116px',
+                        objectFit: 'contain',
+                        filter: 'drop-shadow(0 10px 16px rgba(10, 92, 102, 0.24))',
+                        userSelect: 'none',
+                        pointerEvents: 'none',
+                      }}
+                    />
+                    <motion.div
+                      animate={{ scaleX: [1, 0.78, 1], opacity: [0.35, 0.16, 0.35] }}
+                      transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+                      style={{
+                        width: '68px',
+                        height: '10px',
+                        borderRadius: '50%',
+                        background:
+                          'radial-gradient(ellipse at center, rgba(10, 62, 69, 0.45) 0%, transparent 72%)',
+                        marginTop: '-6px',
+                      }}
+                    />
+                  </motion.div>
                 </motion.div>
 
                 {/* Metrics Strip */}
